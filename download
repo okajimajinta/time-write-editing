@@ -1,0 +1,12 @@
+# 作業フォルダ（このHTMLと同じフォルダ）に保存した原本・控え・書き出しを
+# 誤ってコミットしないための設定です。
+# 原本もGitで管理したい場合は、該当する行を消してください。
+*.json
+*.nani
+*_naninovel.zip
+
+# OS・エディタ
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/

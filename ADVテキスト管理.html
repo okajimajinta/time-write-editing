@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ADVテキスト管理</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@400;700&display=swap"><style id="css">
+/* VOICE: 書き手の道具。静かで密度があり、触って気持ちいい
+   IDEA: 方眼の机に並べた台本カード（シナリオの絵コンテ机）
+   PICTURE: シーンカードと分岐線そのものが画面の主役
+   COLOUR and TYPE: 白い紙と墨。朱は選択・開始、藍はWiki語。Zen Kaku Gothic New + Zen Old Mincho
+   LAYOUT: 一覧｜机｜編集の三列、狭い画面では 机→編集 の縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--desk:light-dark(#f2f1ed,#18181b);--grid:light-dark(#e4e2db,#24242a);--card:light-dark(#ffffff,#222227);--ink:light-dark(#1c1a17,#ecebe6);--mute:light-dark(#6a665e,#9e9b94);--line:light-dark(#d8d5cd,#38383f);--acc:light-dark(#d43a14,#ff6d45);--ai:light-dark(#22508f,#97b9ff);--ai-bg:light-dark(#e8eef8,#1e283a);--red:light-dark(#e3001b,#ff4545);--grpbg:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.03));--edge:light-dark(#8d887e,#77746d);--shadow:light-dark(rgba(40,30,10,.08),rgba(0,0,0,.4))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.script{font-family:"Zen Old Mincho","Hiragino Mincho ProN",serif}
+.app{display:grid;grid-template-columns:270px minmax(0,1fr) 570px;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.ptitle{font-size:19px;font-weight:700;border:1px solid transparent;background:none;padding:6px 8px;border-radius:8px;width:min(320px,100%)}
+.ptitle:hover,.ptitle:focus{border-color:var(--line)}
+#q{width:220px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--desk)}
+.sp{flex:1}.st{font-size:13px;color:var(--mute);white-space:nowrap}.st.dirty{color:var(--acc)}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn.ghost{background:none}.btn.sm{min-height:36px;padding:0 11px;font-size:14px}.btn.danger{color:var(--acc)}
+:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+#b-side{display:none}
+.banner{grid-column:1/-1;background:var(--ai-bg);padding:8px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.side{border-right:1px solid var(--line);overflow:auto;background:var(--bg);padding:10px}
+.tabs{display:flex;gap:4px;margin-bottom:8px;background:var(--desk);padding:4px;border-radius:10px}
+.tabs button{flex:1;min-height:38px;border:0;border-radius:7px;background:none;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px var(--shadow)}
+.li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px 8px;border-radius:8px;cursor:pointer}
+.li:hover{background:var(--desk)}.li.on{background:var(--ai-bg)}
+.li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.no{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;text-align:right}
+.br,.cnt{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.li.w{grid-template-columns:minmax(0,1fr) auto}
+.cat{font-size:13px;color:var(--mute);margin:14px 8px 2px;font-weight:700}
+.add{width:100%;margin-top:10px;border-style:dashed;background:none}
+.empty{color:var(--mute);font-size:14px;padding:8px}
+.stage{position:relative;overflow:hidden;overflow:clip;touch-action:none;cursor:grab;background-color:var(--desk);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px)}
+.stage:active{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+#edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.e{fill:none;stroke:var(--edge);stroke-width:1.6}.e.tmp{stroke:var(--acc);stroke-dasharray:5 4}
+.ah{fill:var(--edge)}
+.hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+.el{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:var(--desk);stroke-width:5px;stroke-linejoin:round;font-weight:700}
+.node{position:absolute;width:220px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 0 var(--line),0 6px 16px var(--shadow);cursor:default;user-select:none}
+.node.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc),0 8px 20px var(--shadow)}
+.node.dim{opacity:.3}
+.nh{display:flex;gap:6px;align-items:baseline;padding:9px 12px 4px}.nh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tag{font-size:11px;color:#fff;background:var(--acc);border-radius:4px;padding:0 5px;font-weight:700}
+.nb{font-family:"Zen Old Mincho",serif;font-size:13px;line-height:1.65;white-space:pre-wrap;padding:0 12px 11px;max-height:5.9em;overflow:hidden;color:var(--ink)}
+.nb i{color:var(--mute)}
+.nd{font-size:12px;color:var(--mute);padding:0 12px 3px;font-variant-numeric:tabular-nums}.nd.bad{color:var(--acc);font-weight:700}.nd.none{opacity:.7}
+.nc{font-size:12px;color:var(--ai);padding:0 12px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbox{display:grid;gap:8px;margin-bottom:14px}.pbox select,.pbox input{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.chip small{color:var(--mute);font-size:12px;margin-left:4px}.chip.man{color:var(--ink)}.chip .rm{margin-left:6px;color:var(--mute)}
+.chip.unk{border-style:dashed;color:var(--mute);cursor:pointer}
+.bt{font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:0 5px;white-space:nowrap}
+.datebox{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px;background:var(--desk);margin-bottom:14px;font-size:14px}
+.datebox .dnow b{font-size:16px}.dref{color:var(--mute)}.dref b{color:var(--ink)}
+.dq{display:flex;gap:6px;flex-wrap:wrap}.drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.drow input{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.drow input.bad{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.warn{color:var(--acc);font-weight:700;margin:0}.caution{color:var(--mute);margin:0}
+.lnk{border:0;background:none;color:var(--ai);text-decoration:underline;cursor:pointer;padding:0;font:inherit}
+.out,.in{position:absolute;top:16px;width:14px;height:14px;border-radius:50%;background:var(--card);border:2px solid var(--edge)}
+.out{right:-8px;border-color:var(--acc);cursor:crosshair}.out::after{content:"";position:absolute;inset:-12px}
+.in{left:-8px;width:12px;height:12px;top:17px}
+.tools{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#zl{font-size:13px;color:var(--mute);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.hint{position:absolute;right:14px;top:10px;margin:0;font-size:13px;color:var(--mute);pointer-events:none}
+.panel{border-left:1px solid var(--line);overflow:auto;padding:18px 18px 48px;background:var(--bg)}
+.ph{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13px;color:var(--mute)}
+.fl{display:grid;gap:6px;font-size:13px;color:var(--mute);margin-bottom:14px}.fl small{font-size:13px}
+.fl input,.fl textarea,.fl select,.erow input,.erow select{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+textarea.script{line-height:1.85;resize:vertical}
+/* 本文は1行30字（全角）で折り返す */
+#f-text,#pv.script{--cols:30;font-size:16px;width:calc(var(--cols) * 1em + 24px);max-width:none;word-break:break-all;line-break:anywhere;overflow-wrap:anywhere;letter-spacing:0;font-kerning:none;font-feature-settings:normal}
+#f-text{resize:none;overflow:hidden;min-height:calc(9 * 1.85em + 20px)}
+#pv.script{padding:10px 11px;border-width:1px}
+@media(max-width:600px){#f-text,#pv.script{font-size:calc((100vw - 64px) / 30)}}
+.sub{font-size:13px;color:var(--mute);margin:18px 0 6px;font-weight:700}
+.pv{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;line-height:1.85;min-height:3em}
+.t{color:var(--ai);border-bottom:1px dotted currentColor;cursor:pointer}.t.ln{border-bottom-style:solid}
+.t.miss{color:var(--acc);border-bottom:1px dashed currentColor}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;min-height:34px;border-bottom-width:1px}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;margin-bottom:6px}.erow.one{grid-template-columns:minmax(0,1fr)}
+.x{border:1px solid var(--line);background:none;border-radius:8px;cursor:pointer;font-size:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.row.end{justify-content:flex-end}
+.sug{border:1px solid var(--line);border-radius:8px;background:var(--card);margin:-8px 0 14px;overflow:hidden;box-shadow:0 6px 16px var(--shadow)}
+.sug button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:9px 12px;cursor:pointer;min-height:40px}
+.sug button.on{background:var(--ai-bg)}.sug small{color:var(--mute);font-size:13px}
+.back{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.back b{font-size:14px}.back small{color:var(--mute);font-size:13px}.back .snip{display:block;font-family:"Zen Old Mincho",serif;font-size:14px;color:var(--ink);margin-top:2px}
+.first{font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:0 5px;margin-left:6px}
+.app.nopanel{grid-template-columns:270px minmax(0,1fr)}.app.nopanel .panel{display:none}
+.helpbox{position:fixed;z-index:45;top:64px;right:16px;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 84px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px 18px;box-shadow:0 14px 40px var(--shadow)}
+.hhead{display:flex;align-items:flex-start;gap:8px}.hhead h2{flex:1}
+.btn.on{border-color:var(--ink);background:var(--desk)}
+.help h2{font-size:22px;line-height:1.2;margin:4px 0 12px}.help ul{padding-left:1.2em;margin:0 0 16px}.help li{margin:6px 0}
+.help code{background:var(--ai-bg);color:var(--ai);padding:1px 5px;border-radius:4px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.stats div{background:var(--desk);border-radius:8px;padding:10px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.stats span{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+.pop{position:fixed;z-index:50;max-width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 10px 28px var(--shadow);pointer-events:none;font-size:14px}
+.pop small{display:block;color:var(--mute);font-size:13px}.pop p{margin:6px 0 0;white-space:pre-wrap}
+.toast{position:fixed;z-index:60;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px)}
+.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:4px 10px;cursor:pointer}
+.dlg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.4);display:grid;place-items:center;padding:16px}
+.dcard{background:var(--bg);border-radius:14px;padding:20px;width:min(460px,100%)}.dcard h2{margin:0 0 14px;font-size:20px}
+.dgrid{display:grid;gap:8px}.dgrid .btn{display:flex;align-items:center;justify-content:center}.file input{display:none}
+#io-out{width:100%;margin-top:10px;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card)}
+.center{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.vbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.vtabs{display:flex;gap:4px;background:var(--desk);padding:3px;border-radius:9px}
+.vtabs button{min-height:34px;border:0;border-radius:7px;background:none;padding:0 16px;cursor:pointer;color:var(--mute)}
+.vtabs button.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px var(--shadow)}
+.legend{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--mute);flex:1;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);vertical-align:-2px;margin-right:4px}
+.legend i.ns{background:none;border:2px solid var(--mute)}
+.gz{display:flex;gap:4px}
+.gantt{overflow:auto;background:var(--bg);min-height:0}
+.gt{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
+.gt th,.gt td{border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:0;height:38px}
+.gt thead th{position:sticky;background:var(--bg);z-index:2;font-weight:400;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.gt thead tr:first-child th{top:0;height:28px;text-align:left;padding-left:8px;font-weight:700;color:var(--ink)}
+.gt thead tr:nth-child(2) th{top:28px;height:28px}
+.gt .nm{position:sticky;left:0;z-index:3;background:var(--bg);text-align:left;padding:0 10px;border-right:1px solid var(--line)}
+.gt thead th.nm{z-index:4}
+.gt tbody .nm button{display:flex;justify-content:space-between;gap:6px;width:100%;border:0;background:none;padding:0;cursor:pointer;font:inherit;font-size:14px;color:var(--ink);text-align:left}
+.gt tbody .nm small{color:var(--mute);font-size:12px;white-space:nowrap}
+.gt .ov td,.gt .ov th{border-bottom:2px solid var(--line)}
+.gt .gap{background:repeating-linear-gradient(135deg,var(--desk) 0 5px,transparent 5px 10px)}
+.gt .sat{color:var(--ai)}.gt .sun{color:var(--acc)}
+.gt .selc{background:var(--ai-bg)}
+.gt tr.dim .nm button{color:var(--mute)}
+.gb{display:block;width:calc(100% - 4px);height:28px;margin:0 2px;border:0;border-radius:6px;background:var(--c);color:#fff;font:inherit;font-size:12px;padding:0 6px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.gb.ns{background:var(--bg);border:2px solid var(--c);color:var(--ink)}
+.gb.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ai)}
+.wsel{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.wsel .wl{font-size:12px;color:var(--mute);margin-right:2px}
+.wbtn{min-height:34px;border:1px solid var(--line);border-radius:999px;background:var(--card);padding:0 12px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.wbtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wbtn i,.wd{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--w);flex:none}
+.nw{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 4px}
+.wb{font-size:11px;border-radius:999px;padding:0 7px;color:#fff;background:var(--w);white-space:nowrap}
+.node.wfade{opacity:.16}.e.wfade,.el.wfade{opacity:.12}.li.wfade{opacity:.35}.gb.wfade{opacity:.13;filter:grayscale(.6)}.gt td.wfc{background:none}
+.hq{position:relative;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mute);font:700 12px/1 system-ui,sans-serif;cursor:pointer;padding:0;display:inline-grid;place-items:center;margin-left:6px;vertical-align:1px;flex:none}
+.hq::after{content:"";position:absolute;inset:-11px}
+.hq:hover,.hq[aria-expanded=true]{border-color:var(--ai);color:var(--ai);background:var(--ai-bg)}
+.hpop{position:fixed;z-index:55;max-width:min(320px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:0 10px 28px var(--shadow);font-size:14px;line-height:1.75}
+.hpop b{display:block;margin-bottom:2px}
+.fl input.bad,.dcard input.bad{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.lint{margin:-6px 0 14px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--desk)}
+.lint ul{margin:4px 0 0;padding-left:1.2em}.lint li{margin:2px 0}.lint li.warn{color:var(--acc)}.lint li.info{color:var(--mute)}
+.dcard.wide{width:min(780px,100%);max-height:calc(100dvh - 32px);overflow:auto}
+.dsec{border-top:1px solid var(--line);padding:12px 0}.dsec h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center}
+.ntab{width:100%;border-collapse:collapse;font-size:14px}.ntab th{text-align:left;font-weight:400;color:var(--mute);font-size:12px;padding:2px 6px}
+.ntab td{padding:4px 6px;border-bottom:1px solid var(--grid);vertical-align:middle}.ntab td.n{font-variant-numeric:tabular-nums;color:var(--mute);text-align:right;white-space:nowrap}
+.ntab input{font-size:16px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace}
+.iss{margin:0;padding-left:1.2em;font-size:14px}.iss li{margin:3px 0}.iss li.err{color:var(--acc);font-weight:700}.iss li.warn{color:var(--acc)}.iss li.ok{color:var(--mute);list-style:none;margin-left:-1.2em}
+.wbox{margin-bottom:10px}.wmemo{width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);resize:vertical}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.ewld{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:-2px 0 10px;font-size:12px;color:var(--mute)}
+.wt{min-height:30px;border:1px solid var(--line);border-radius:999px;background:var(--card);padding:0 10px;cursor:pointer;font:inherit;font-size:12px;color:var(--ink);display:inline-flex;align-items:center;gap:5px}
+.wt.on{border-color:var(--w);box-shadow:inset 0 0 0 1px var(--w);font-weight:700}
+.wrow{display:grid;grid-template-columns:16px minmax(0,1fr) 40px;gap:8px;align-items:center;margin-bottom:8px}
+.wrow input{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.wrow .wd{width:14px;height:14px}
+.gb.chs{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 4.5px #fff;font-weight:700}
+.gb.chs.on{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 4.5px #fff,0 0 0 2px var(--bg),0 0 0 4px var(--ai)}
+.legend i.chs{background:none;border:3px solid var(--red)}
+.grp{position:absolute;border:1.5px dashed var(--edge);border-radius:14px;background:var(--grpbg);pointer-events:none}
+.gl{position:absolute;left:10px;top:6px;display:flex;gap:8px;align-items:center;pointer-events:auto;cursor:move;font-size:14px;white-space:nowrap;user-select:none}
+.gl small{color:var(--mute);font-size:12px}
+.ctog{min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);cursor:pointer;font:inherit;font-size:12px;color:var(--ink)}
+.ctog:hover{border-color:var(--ink)}
+.node.folder{box-shadow:5px 5px 0 -1px var(--card),5px 5px 0 0 var(--line),10px 10px 0 -1px var(--card),10px 10px 0 0 var(--line),0 8px 18px var(--shadow)}
+.node.folder.sel{box-shadow:0 0 0 2px var(--acc),5px 5px 0 -1px var(--card),5px 5px 0 0 var(--line),10px 10px 0 -1px var(--card),10px 10px 0 0 var(--line)}
+.fb{font-size:12px;color:var(--mute);padding:0 12px 8px;line-height:1.6}
+.node.folder{width:280px;border-width:1.5px;padding-top:40px}.node.folder .gl{max-width:calc(100% - 20px)}.node.folder .gl b{overflow:hidden;text-overflow:ellipsis}.node.folder .nd{padding-top:2px}
+.fold{display:flex;align-items:center;gap:2px;margin-top:8px;border-radius:8px}.fold:hover{background:var(--desk)}
+.ftog{width:30px;min-height:44px;border:0;background:none;cursor:pointer;font-size:14px;color:var(--mute);display:grid;place-items:center}
+.fname{flex:1;text-align:left;border:0;background:none;padding:6px 6px 6px 0;cursor:pointer;font:inherit;color:var(--ink)}
+.fname b{display:block}.fname small{display:block;color:var(--mute);font-size:12px}
+.fkids{margin-left:14px;border-left:1px solid var(--line);padding-left:4px}
+.fkids .cat{margin-top:8px}
+.gempty{padding:32px;color:var(--mute)}
+@media(max-width:1100px){.app{grid-template-columns:minmax(0,1fr) 570px}.app.nopanel{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;width:min(300px,86vw);z-index:40;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px var(--shadow)}.side.open{transform:none}#b-side{display:inline-block}}
+@media(max-width:980px){.app{display:block;height:auto}.stage,.gantt{height:58vh}.panel{border-left:0;border-top:1px solid var(--line)}.hint{display:none}#q{width:100%;order:9}.ptitle{flex:1}}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
+</style></head><body><template id="shell">
+<div class="app">
+<header class="top">
+<button id="b-side" class="btn ghost" data-act="side">一覧</button>
+<input id="p-title" class="ptitle" aria-label="プロジェクト名" maxlength="60">
+<input id="q" type="search" placeholder="シーン・Wikiを検索" aria-label="検索">
+<span class="sp"></span><span id="st" class="st"></span>
+<button class="btn ghost" data-act="undo" title="Ctrl+Z">元に戻す</button>
+<button class="btn ghost" id="b-help" data-act="help" aria-expanded="false">使い方</button>
+<button class="btn" data-act="new">新規</button>
+<button class="btn" data-act="open" title="Ctrl+O">開く</button>
+<button class="btn" data-act="io">その他</button>
+<button class="btn pri" data-act="save" title="Ctrl+S">保存</button>
+</header>
+<aside class="side" id="side"><div class="tabs"><button data-tab="time">時系列</button><button data-tab="wiki">Wiki</button></div><div id="list"></div></aside>
+<div class="center">
+<div class="vbar"><div class="vtabs" role="tablist"><button data-view="node" class="on">ノード</button><button data-view="gantt">工程表</button></div>
+<div class="wsel" id="wsel"></div>
+<div class="legend" id="legend" hidden></div>
+<div class="gz" id="gz" hidden><button class="btn sm" data-gz="out" aria-label="列を狭く">−</button><button class="btn sm" data-gz="in" aria-label="列を広く">＋</button></div></div>
+<main class="stage" id="stage">
+<div class="world" id="world"><div id="groups"></div><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div>
+<div class="tools"><button class="btn sm" data-act="addhere">＋ シーン</button><button class="btn sm" data-act="arrange">自動整列</button><button class="btn sm" data-z="out" aria-label="縮小">−</button><span id="zl">100%</span><button class="btn sm" data-z="in" aria-label="拡大">＋</button><button class="btn sm" data-z="fit">全体</button></div>
+<p class="hint">背景をダブルクリックで追加 ・ 朱の○をドラッグでつなぐ ・ Ctrl+ホイールで拡大</p>
+</main>
+<div id="gantt" class="gantt" hidden></div>
+</div>
+<section class="panel" id="panel"></section>
+</div>
+<div id="help" class="helpbox help" role="dialog" aria-label="使い方" hidden></div>
+<div id="pop" class="pop" hidden></div>
+<div id="hpop" class="hpop" role="tooltip" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<div id="wdlg" class="dlg" hidden><div class="dcard" role="dialog" aria-label="世界線の編集">
+<h2>世界線（パラレルワールド）</h2>
+<div id="wlist"></div>
+<p class="note">シーンを選ぶと編集欄の「世界線」で、そのシーンがどの世界線のものかを選べます。どれも選ばないシーンは全世界線で共通です。世界線は9本まで作れます。</p>
+<div class="row end"><button class="btn" data-act="w-add" id="w-add">＋ 世界線を追加</button><button class="btn" data-act="w-close">閉じる</button></div>
+</div></div>
+<div id="fdlg" class="dlg" hidden><div class="dcard" role="dialog" aria-label="作業フォルダ"><div id="fdbody"></div></div></div>
+<div id="dlg" class="dlg" hidden><div class="dcard wide" role="dialog" aria-label="保存・書き出し">
+<h2>保存・書き出し</h2>
+<div class="dsec"><h3>作業フォルダ</h3><div class="dref" id="wdst"></div><div class="row" style="margin-top:8px"><button class="btn" data-io="wd-change" id="wd-change">作業フォルダを選ぶ</button></div></div>
+<div class="dsec"><h3>プロジェクト（原本）</h3><div class="dgrid">
+<button class="btn" data-io="save-as">名前を付けて保存（.json）</button>
+<label class="btn file">JSONファイルを読み込む<input type="file" id="f-import" accept=".json,application/json"></label>
+<button class="btn" data-io="json-copy">JSONをコピー</button></div></div>
+<div class="dsec"><h3>控え（バックアップ）<button type="button" class="hq" data-hq="bak" aria-label="控えの説明" aria-expanded="false">?</button></h3>
+<div class="dref" id="bakst"></div><div class="row" style="margin-top:8px"><button class="btn" data-io="bak-pick" id="bak-pick">控えの保存先フォルダを選ぶ</button><button class="btn ghost" data-io="bak-now" id="bak-now">今すぐ控えを残す</button></div></div>
+<div class="dsec"><h3>Naninovel</h3><button class="btn pri" data-io="nani">Naninovelへの書き出し…</button></div>
+<div class="dsec"><h3>台本テキスト</h3><div class="dgrid">
+<button class="btn" data-io="txt-dl">台本テキスト（.txt）を書き出す</button>
+<button class="btn" data-io="script-copy">台本テキストをコピー</button></div></div>
+<textarea id="io-out" readonly hidden rows="6"></textarea>
+<div class="row end"><button class="btn" data-io="close">閉じる</button></div>
+</div></div>
+<div id="ndlg" class="dlg" hidden><div class="dcard wide" role="dialog" aria-label="Naninovelへの書き出し">
+<h2>Naninovelへの書き出し</h2>
+<div id="nbody"></div>
+<div class="row end"><button class="btn" data-io="nani-close">閉じる</button><button class="btn pri" data-io="nani-run" id="nani-run">書き出す</button></div>
+</div></div>
+</template><script id="state" type="application/json">{"v":4,"title":"雨の駅と青い傘","savedAt":0,"worlds":[{"id":"r1","name":"相合い傘ルート","color":"#e0457b"},{"id":"r2","name":"すれ違いルート","color":"#2f7ee0"}],"nodes":[{"id":"n1","chap":{"name":"雨の駅","open":true},"date":"2026-06-12","place":"w3","chars":["w2"],"title":"プロローグ：雨の駅","text":"六月。[[灯ヶ丘駅]]のホームに、雨の音だけが響いていた。\n湊「……また傘、忘れた」\nベンチの端に、見慣れない少女が座っている。","x":0,"y":0,"next":[{"to":"n2","label":""}]},{"id":"n2","place":"w3","date":"2026-06-12","title":"出会い","text":"少女「あの……この駅、終電のあとに灯りがつくって本当ですか？」\n湊「[[終電の灯り]]のこと？ ただの噂だよ」\n少女は小さく笑って、白瀬 雫と名乗った。","x":290,"y":0,"next":[{"to":"n3","label":"傘に入れてあげる"},{"to":"n4","label":"先に帰る"}]},{"id":"n3","worlds":["r1"],"place":"w6","date":"2026-06-12","title":"相合い傘","text":"湊「よかったら、駅前まで」\n雫「……ありがとう。優しいんですね」\n帰り道、雫はずっと空を見上げていた。","x":600,"y":-120,"next":[{"to":"n5","label":""}]},{"id":"n4","worlds":["r2"],"place":"w3","date":"2026-06-12","title":"ひとりの帰り道","text":"湊は軽く会釈して、改札を抜けた。\n振り返ると、雫はまだホームに立っている。\nその手には、[[青い傘]]が握られていた。","x":600,"y":120,"next":[{"to":"n5","label":""}]},{"id":"n5","chap":{"name":"転校生","open":true},"place":"w7","date":"2026-06-13","title":"翌朝","text":"翌朝。担任が転校生を紹介した。\n雫「白瀬 雫です。よろしくお願いします」\n湊（……昨日の）","x":910,"y":0,"next":[]}],"wiki":[{"id":"w1","name":"湊","aliases":["みなと","主人公"],"cat":"人物","body":"本作の主人公。高校二年生。雨の日が苦手。\n通学に[[灯ヶ丘駅]]を使っている。"},{"id":"w2","name":"白瀬 雫","aliases":["雫","しずく","少女"],"cat":"人物","body":"ヒロイン。転校してきたばかりで、[[終電の灯り]]の噂を追っている。"},{"id":"w3","name":"灯ヶ丘駅","aliases":[],"cat":"場所","body":"物語の舞台になる小さな無人駅。ホームから海が見える。"},{"id":"w4","name":"終電の灯り","aliases":[],"cat":"用語","body":"[[灯ヶ丘駅]]に伝わる噂。終電のあと、ホームの灯りがひとりでにともるという。"},{"id":"w5","name":"青い傘","aliases":[],"cat":"アイテム","body":"雫が持っている古い傘。持ち主は別にいるらしい。"},{"id":"w6","name":"駅前通り","aliases":[],"cat":"場所","body":"[[灯ヶ丘駅]]から続く坂道の商店街。"},{"id":"w7","name":"教室","aliases":["2年B組"],"cat":"場所","body":"湊のクラス。窓際の後ろから二番目が湊の席。"}]}</script><script id="app">
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Date.now().toString(36).slice(-4)+Math.random().toString(36).slice(2,6);
+const IDRX=/^[A-Za-z][A-Za-z0-9_]{0,47}$/;
+const WPAL=['#e0457b','#2f7ee0','#16a091','#e59400','#8e5cd9','#e2622f','#4c9a2a','#b8336a','#2d6ea8'];
+const CATS=['人物','場所','用語','アイテム','その他'],NW=220,PY=23;
+const LINK=/\[\[([^\[\]\n]+?)\]\]/;
+document.body.insertBefore($('#shell').content.cloneNode(true),document.body.firstChild);
+
+function norm(o){
+  const str=v=>typeof v==='string'?v:(v==null?'':String(v));
+  const nodes=(Array.isArray(o.nodes)?o.nodes:[]).map(n=>({id:str(n.id)||uid('n'),sid:str(n.sid),title:str(n.title),text:str(n.text),x:+n.x||0,y:+n.y||0,date:/^\d{4}-\d{2}-\d{2}$/.test(n.date)?n.date:'',place:str(n.place),worlds:(Array.isArray(n.worlds)?n.worlds:[]).map(str),chars:(Array.isArray(n.chars)?n.chars:[]).map(str),chap:n.chap&&typeof n.chap==='object'?{name:str(n.chap.name),open:n.chap.open!==false,file:str(n.chap.file)}:null,next:(Array.isArray(n.next)?n.next:[]).map(e=>({to:str(e.to),label:str(e.label),worlds:(Array.isArray(e.worlds)?e.worlds:[]).map(str)}))}));
+  const wiki=(Array.isArray(o.wiki)?o.wiki:[]).map(w=>({id:str(w.id)||uid('w'),name:str(w.name),aliases:(Array.isArray(w.aliases)?w.aliases:[]).map(str).filter(Boolean),cat:CATS.includes(w.cat)?w.cat:'その他',body:str(w.body)}));
+  if(o.start&&!nodes.some(n=>n.chap)){const st=nodes.find(n=>n.id===str(o.start));if(st)st.chap={name:'',open:true}}
+  nodes.forEach(n=>{if(n.chap&&!n.date)n.chap=null;if(n.chap&&!n.chap.name)n.chap.name=n.title||'章'});
+  const worlds=(Array.isArray(o.worlds)?o.worlds:[]).slice(0,9).map((w,i)=>({id:str(w.id)||uid('r'),name:str(w.name)||'世界線'+(i+1),memo:str(w.memo),color:/^#[0-9a-f]{6}$/i.test(w.color)?w.color:WPAL[i%WPAL.length]}));
+  const wid=new Set(worlds.map(w=>w.id));
+  if(worlds.length&&!nodes.some(n=>n.worlds.length)&&nodes.some(n=>n.next.some(e=>e.worlds.length))){/* 旧形式（つながりに世界線）から変換 */
+    const byId=new Map(nodes.map(n=>[n.id,n])),indeg=new Map(nodes.map(n=>[n.id,0]));nodes.forEach(n=>n.next.forEach(e=>indeg.has(e.to)&&indeg.set(e.to,indeg.get(e.to)+1)));
+    const roots=nodes.filter(n=>!indeg.get(n.id)).map(n=>n.id),mem=new Map(nodes.map(n=>[n.id,new Set()]));
+    for(const w of worlds){const seen=new Set(roots),qu=[...roots];while(qu.length){const id=qu.shift();mem.get(id).add(w.id);for(const e of byId.get(id).next)if(byId.has(e.to)&&!seen.has(e.to)&&(!e.worlds.length||e.worlds.includes(w.id))){seen.add(e.to);qu.push(e.to)}}}
+    nodes.forEach(n=>{const m=mem.get(n.id);if(m.size&&m.size<worlds.length)n.worlds=[...m]})}
+  nodes.forEach(n=>{n.worlds=n.worlds.filter(x=>wid.has(x));n.next.forEach(e=>delete e.worlds)});
+  {/* 変わらないシーンIDと章ID */
+    const byDate=[...nodes].sort((a,b)=>(!a.date-!b.date)||(a.date<b.date?-1:a.date>b.date?1:0)||a.x-b.x||a.y-b.y);
+    const used=new Set();nodes.forEach(n=>{if(!IDRX.test(n.sid)||used.has(n.sid))n.sid='';else used.add(n.sid)});
+    let k=1;byDate.forEach(n=>{if(n.sid)return;let v;do{v='s'+String(k++).padStart(4,'0')}while(used.has(v));used.add(v);n.sid=v});
+    const nn0=o.naninovel&&typeof o.naninovel==='object'?o.naninovel:{};const fu=new Set([String(nn0.loose||'unassigned').toLowerCase()]);
+    const chs=byDate.filter(n=>n.chap);chs.forEach(n=>{const f=n.chap.file;if(!IDRX.test(f)||fu.has(f.toLowerCase()))n.chap.file='';else fu.add(f.toLowerCase())});
+    let c=1;chs.forEach(n=>{if(n.chap.file)return;let v;do{v='ch'+String(c++).padStart(2,'0')}while(fu.has(v));fu.add(v);n.chap.file=v})}
+  const nn=o.naninovel&&typeof o.naninovel==='object'?o.naninovel:{};
+  const mo=m=>{const r={};if(m&&typeof m==='object')for(const key in m)if(typeof m[key]==='string'&&m[key].trim())r[key]=m[key].trim();return r};
+  const naninovel={chars:mo(nn.chars),places:mo(nn.places),loose:IDRX.test(nn.loose)?nn.loose:'unassigned',keep:nn.keep!==false};
+  return {v:4,title:str(o.title)||'新しいプロジェクト',nodes,worlds,naninovel,wiki,savedAt:+o.savedAt||0,editedAt:+o.editedAt||0};
+}
+let S;try{S=norm(JSON.parse($('#state').textContent))}catch(e){S=norm({})}
+const LS='advtext:project';
+let dirtyLoaded=false;try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d&&Array.isArray(d.nodes)){S=norm(d);dirtyLoaded=!!d.dirty}}catch(e){}
+let fh=null,permOK=false;
+const FS=!!window.showSaveFilePicker;
+const FT=[{description:'ADVテキストプロジェクト',accept:{'application/json':['.json']}}];
+const idb=(mode,fn)=>new Promise((res,rej)=>{let r;try{r=indexedDB.open('advtext',1)}catch(e){rej(e);return}
+  r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{try{const tx=r.result.transaction('h',mode),q=fn(tx.objectStore('h'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}catch(e){rej(e)}}});
+const keepHandle=h=>idb('readwrite',s=>h?s.put(h,'file'):s.delete('file')).catch(()=>{});
+
+let sel=null,back=null,tab='time',q='',dirty=dirtyLoaded,saving=false,sugTa=null,drag=null;
+let V={x:40,y:40,k:1},ORD=[],NUM=new Map(),RX=null,TERM={},PRED=new Map(),BAD=new Set(),CH=[],CHI=new Map(),MEM=new Map(),HC=new Map(),WM=new Map(),curW='';
+const hist=[],fut=[];
+const node=id=>S.nodes.find(n=>n.id===id),entry=id=>S.wiki.find(w=>w.id===id);
+const byName=nm=>{const k=String(nm).trim().toLowerCase();return k?S.wiki.find(w=>w.name.trim().toLowerCase()===k||w.aliases.some(a=>a.toLowerCase()===k)):null};
+const plain=s=>String(s||'').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,a,b)=>b||a);
+
+function buildMatcher(){TERM={};const list=[];
+  for(const w of S.wiki)for(const t of [w.name,...w.aliases]){const s=t.trim();if(s&&!TERM[s]){TERM[s]=w.id;list.push(s)}}
+  list.sort((a,b)=>b.length-a.length);
+  RX=list.length?new RegExp(list.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'):null}
+function auto(s){if(!RX)return esc(s);let o='',last=0,m;RX.lastIndex=0;
+  while((m=RX.exec(s))){o+=esc(s.slice(last,m.index))+`<span class="t" data-w="${esc(TERM[m[0]])}">${esc(m[0])}</span>`;last=m.index+m[0].length}
+  return o+esc(s.slice(last))}
+function rich(text){return String(text||'').split(LINK).map((p,i)=>{
+  if(!(i%2))return auto(p);
+  const [nm,disp]=p.split('|'),w=byName(nm),label=esc((disp||nm).trim());
+  return w?`<span class="t ln" data-w="${esc(w.id)}">${label}</span>`:`<span class="t miss" data-new="${esc(nm.trim())}" title="未登録：クリックでWikiに作成">${label}</span>`}).join('')}
+function mentions(text){const ids=new Map(),miss=new Set();
+  String(text||'').split(LINK).forEach((p,i)=>{
+    if(i%2){const nm=p.split('|')[0].trim(),w=byName(nm);w?ids.set(w.id,(ids.get(w.id)||0)+1):miss.add(nm)}
+    else if(RX){RX.lastIndex=0;let m;while((m=RX.exec(p))){const id=TERM[m[0]];ids.set(id,(ids.get(id)||0)+1)}}});
+  return {ids,miss}}
+function reorder(){const indeg=new Map(S.nodes.map(n=>[n.id,0])),done=new Set(),st=[];ORD=[];
+  for(const n of S.nodes)for(const e of n.next)if(indeg.has(e.to))indeg.set(e.to,indeg.get(e.to)+1);
+  const byX=[...S.nodes].sort((a,b)=>a.x-b.x||a.y-b.y);
+  while(ORD.length<S.nodes.length){
+    if(!st.length){const rest=byX.filter(n=>!done.has(n.id));const r=S.nodes.filter(n=>n.chap&&!done.has(n.id)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.x-b.x)[0]||rest.find(n=>indeg.get(n.id)<=0)||rest.reduce((a,b)=>indeg.get(b.id)<indeg.get(a.id)?b:a);st.push(r.id)}
+    const id=st.pop();if(done.has(id))continue;done.add(id);const n=node(id);ORD.push(n);
+    const ch=[];for(const e of n.next)if(indeg.has(e.to)&&!done.has(e.to)){indeg.set(e.to,indeg.get(e.to)-1);if(indeg.get(e.to)<=0&&!ch.includes(e.to))ch.push(e.to)}
+    st.push(...ch.reverse())}
+  const topo=new Map(ORD.map((n,i)=>[n.id,i]));
+  ORD.sort((a,b)=>(!a.date-!b.date)||(a.date<b.date?-1:a.date>b.date?1:0)||topo.get(a.id)-topo.get(b.id));
+  NUM=new Map(ORD.map((n,i)=>[n.id,i+1]));
+  PRED=new Map(S.nodes.map(n=>[n.id,[]]));for(const n of S.nodes)for(const e of n.next)if(PRED.has(e.to)&&!PRED.get(e.to).includes(n))PRED.get(e.to).push(n);
+  BAD=new Set(S.nodes.filter(n=>{const p=limit(n.id);return n.date&&p&&n.date<p.date}).map(n=>n.id));
+  CH=S.nodes.filter(n=>n.chap).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:0)||topo.get(a.id)-topo.get(b.id));
+  CHI=new Map(CH.map((c,i)=>[c.id,i+1]));MEM=new Map(CH.map(c=>[c.id,c.id]));
+  {const all=S.worlds.map(w=>w.id);WM=new Map(S.nodes.map(n=>[n.id,new Set(n.worlds.length?n.worlds:all)]))}
+  if(curW&&!S.worlds.some(w=>w.id===curW))curW='';
+  for(const c of CH){const qu=[c.id];while(qu.length){const id=qu.shift();for(const e of node(id).next){if(!node(e.to)||MEM.has(e.to))continue;MEM.set(e.to,c.id);qu.push(e.to)}}}}
+/* 章 */
+const isHidden=n=>{const m=MEM.get(n.id);return !!m&&m!==n.id&&!node(m).chap.open};
+const repId=id=>{const n=node(id);return n&&isHidden(n)?MEM.get(id):id};
+const members=cid=>ORD.filter(n=>MEM.get(n.id)===cid);
+const chName=c=>`第${CHI.get(c.id)}章 ${c.chap.name}`;
+function chRange(cid){const ds=members(cid).map(n=>n.date).filter(Boolean).sort();return !ds.length?'':ds[0]===ds[ds.length-1]?fmtD(ds[0]):fmtD(ds[0])+' 〜 '+fmtD(ds[ds.length-1])}
+/* 世界線 */
+const world=id=>S.worlds.find(w=>w.id===id);
+const inW=n=>!curW||!n||(WM.get(n.id)||new Set()).has(curW);
+const inWrep=n=>n&&n.chap&&!n.chap.open?members(n.id).some(inW):inW(n);
+const isCommon=n=>!S.worlds.length||(WM.get(n.id)||new Set()).size===S.worlds.length;
+const wBadges=n=>isCommon(n)?'':`<div class="nw">${S.worlds.filter(w=>WM.get(n.id).has(w.id)).map(w=>`<span class="wb" style="--w:${w.color}">${esc(w.name)}</span>`).join('')}</div>`;
+function renderWorlds(){const el=$('#wsel');
+  el.innerHTML=S.worlds.length?`<span class="wl">世界線</span><button class="wbtn${curW?'':' on'}" data-world="">すべて</button>${S.worlds.map(w=>`<button class="wbtn${curW===w.id?' on':''}" data-world="${esc(w.id)}"${w.memo?` title="成立条件：${esc(w.memo)}"`:''}><i style="--w:${w.color}"></i>${esc(w.name)}</button>`).join('')}<button class="wbtn" data-act="w-edit" title="世界線を編集">編集</button>`
+    :'<button class="wbtn" data-act="w-edit">＋ 世界線を作る</button>'}
+function renderWdlg(){$('#wlist').innerHTML=S.worlds.map((w,i)=>`<div class="wbox"><div class="wrow"><span class="wd" style="--w:${w.color}"></span><input data-wi="${i}" value="${esc(w.name)}" aria-label="世界線の名前"><button class="x" data-act="w-del" data-i="${i}" aria-label="${esc(w.name)}を削除">×</button></div><textarea class="wmemo" data-wm="${i}" rows="2" placeholder="成立条件のメモ（例：2章で傘を貸した＋雫の好感度3以上）" aria-label="${esc(w.name)}の成立条件メモ">${esc(w.memo)}</textarea></div>`).join('')||'<p class="note">まだ世界線がありません。</p>';$('#w-add').disabled=S.worlds.length>=9}
+function setWorld(id){curW=id;renderWorlds();renderNodes();renderSide();if(sel&&sel.t==='n')renderPanel()}
+function toggleCh(id,open){const c=node(id);if(!c||!c.chap)return;c.chap.open=open??!c.chap.open;touch();renderNodes();renderSide()}
+/* 日付 */
+const WD='日月火水木金土';
+function dobj(d,k=0){const [y,m,dd]=d.split('-').map(Number),t=new Date(0);t.setUTCFullYear(y,m-1,dd+k);return t}
+function fmtD(d){if(!d)return '';const t=dobj(d);return `${t.getUTCFullYear()}/${t.getUTCMonth()+1}/${t.getUTCDate()}（${WD[t.getUTCDay()]}）`}
+function addDays(d,k){const t=dobj(d,k);return String(t.getUTCFullYear()).padStart(4,'0')+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}
+function limit(id){/* 日付のある直前のシーンのうち、いちばん遅いもの */
+  const seen=new Set([id]);let fr=[id],best=null;
+  while(fr.length){const nf=[];for(const f of fr)for(const p of PRED.get(f)||[]){if(seen.has(p.id))continue;seen.add(p.id);if(p.date){if(!best||p.date>best.date)best=p}else nf.push(p.id)}fr=nf}
+  return best}
+/* 柱・キャラクター */
+const PART=/[はがをにとものでへや]$/;
+function speakers(text){const reg=new Map(),unk=new Map();
+  for(const raw of plain(text).split('\n')){const m=raw.match(/^[ \t　]*([^「『（(：:。、！？!?…」』\n]{1,12}?)[ \t　]*[「『（(：:]/);if(!m)continue;
+    const c=m[1].trim();if(!c)continue;const w=byName(c);
+    if(w&&w.cat==='人物')reg.set(w.id,(reg.get(w.id)||0)+1);else if(!w&&c.length<=8&&!PART.test(c))unk.set(c,(unk.get(c)||0)+1)}
+  return {reg,unk}}
+const SPRX=/^[ \t　]*([^「『（(：:。、！？!?…」』\n]{1,12}?)[ \t　]*([「『（(：:])/;
+function spk(t){const m=t.match(SPRX);if(!m)return null;const name=m[1].trim();if(!name)return null;const w=byName(name),body=t.slice(m[0].length-1);
+  if(w&&w.cat==='人物')return {name,w,reg:true,body};if(!w&&name.length<=8&&!PART.test(name))return {name,w:null,reg:false,body};return null}
+function lint(n){const out=[];
+  n.text.split('\n').forEach((raw,i)=>{const t=plain(raw);if(!t.trim())return;const L=i+1,sp=spk(t);
+    for(const [a,b] of [['「','」'],['『','』'],['（','）']]){if(t.split(a).length!==t.split(b).length){out.push({l:L,lv:'warn',m:`${a}${b} の数が合っていません`});break}}
+    if(sp){if(!sp.reg)out.push({l:L,lv:'warn',m:`話者「${sp.name}」がWikiの人物に登録されていません`});
+      if((sp.body.match(/「/g)||[]).length>1)out.push({l:L,lv:'warn',m:'1行に複数の発言があります（1行に1発言）'})}
+    else{if(/^[^\s:：]{1,30}: /.test(t.trim()))out.push({l:L,lv:'warn',m:'「名前: 」の形はNaninovelで話者として読まれます'});
+      if(/「/.test(t))out.push({l:L,lv:'info',m:'地の文の途中に「」があります（台詞なら話者を行頭に）'})}});
+  return out}
+const lintWarn=n=>lint(n).filter(x=>x.lv==='warn').length;
+function newSid(){const u=new Set(S.nodes.map(x=>x.sid));let k=1;for(const x of S.nodes){const m=/^s(\d+)$/.exec(x.sid);if(m)k=Math.max(k,+m[1]+1)}let v;do{v='s'+String(k++).padStart(4,'0')}while(u.has(v));return v}
+function newChFile(){const u=new Set(S.nodes.filter(x=>x.chap).map(x=>x.chap.file.toLowerCase()).concat(S.naninovel.loose.toLowerCase()));let k=1,v;do{v='ch'+String(k++).padStart(2,'0')}while(u.has(v));return v}
+function cast(n){const sp=speakers(n.text),out=new Map();
+  for(const [id,c] of sp.reg)out.set(id,{id,lines:c,auto:true});
+  for(const id of n.chars)if(entry(id)&&!out.has(id))out.set(id,{id,lines:0,auto:false});
+  return {list:[...out.values()],unk:sp.unk}}
+const placeOf=n=>{const w=n.place&&entry(n.place);return w||null};
+function prevPlace(id){const seen=new Set([id]);let fr=[id];
+  while(fr.length){const nf=[];for(const f of fr)for(const p of PRED.get(f)||[]){if(seen.has(p.id))continue;seen.add(p.id);if(placeOf(p))return p;nf.push(p.id)}fr=nf}return null}
+function inv(n,id){const m=mentions(n.text).ids.get(id)||0;return m||(n.place===id||n.chars.includes(id)?1:0)}
+function nextDated(id){const seen=new Set([id]);let fr=[id];const out=[];
+  while(fr.length){const nf=[];for(const f of fr)for(const e of (node(f)||{next:[]}).next){const c=node(e.to);if(!c||seen.has(c.id))continue;seen.add(c.id);c.date?out.push(c):nf.push(c.id)}fr=nf}
+  return out}
+
+/* ---------- 保存・履歴 ---------- */
+function snap(){const s=JSON.stringify(S);if(hist[hist.length-1]!==s){hist.push(s);if(hist.length>100)hist.shift();fut.length=0}}
+function restore(s){S=norm(JSON.parse(s));if(sel&&!(sel.t==='n'?node(sel.id):entry(sel.id)))sel=null;touch();renderAll()}
+function undo(){const cur=JSON.stringify(S);while(hist.length&&hist[hist.length-1]===cur)hist.pop();if(!hist.length){toast('これ以上戻せません');return}fut.push(cur);restore(hist.pop())}
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(S));restore(fut.pop())}
+function stash(){try{localStorage.setItem(LS,JSON.stringify({...S,dirty}))}catch(e){}}
+function touch(){dirty=true;S.editedAt=Date.now();clearTimeout(touch.h);touch.h=setTimeout(stash,400);
+  clearTimeout(touch.a);if(fh&&permOK)touch.a=setTimeout(()=>save(false,true),1500);renderStatus()}
+function renderStatus(){const st=$('#st');const f=fh?fh.name:'';
+  st.textContent=saving?'保存中…':(f?f+' ・ ':'')+(dirty?'未保存の変更あり':(f?'保存済み':'ブラウザ内に控えあり'));
+  st.title=fh&&permOK?'変更は1.5秒後に自動でファイルへ保存されます':'';st.className='st'+(dirty?' dirty':'')}
+function downloadText(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+/* 作業フォルダ（HTMLと同じ場所）：保存・開く画面の開始位置 */
+let workDir=null,wdAsked=false,wdPending=null,wdNote='';
+const htmlName=(()=>{try{return decodeURIComponent(location.pathname.split('/').pop())}catch(e){return ''}})();
+const htmlDir=(()=>{try{if(location.protocol!=='file:')return '';let p=decodeURIComponent(location.pathname);p=p.slice(0,p.lastIndexOf('/'));return /^\/[A-Za-z]:/.test(p)?p.slice(1).replace(/\//g,'\\'):p}catch(e){return ''}})();
+const wellKnown=()=>{const p=htmlDir.toLowerCase();return /[\\/]desktop([\\/]|$)/.test(p)?'desktop':/[\\/]downloads([\\/]|$)/.test(p)?'downloads':'documents'};
+const startAt=()=>workDir||fh||wellKnown();
+function askWorkDir(then){wdAsked=true;wdPending=then;renderFd(1);$('#fdlg').hidden=false}
+function renderFd(step){const go=wdPending&&wdPending.kind==='open'?'続けてファイルを開く':'続けて保存先を選ぶ';
+  $('#fdbody').innerHTML=step===1?`<h2>作業フォルダを選んでください</h2><p>保存と開くの画面が、このHTMLと同じフォルダから始まるようにします。ブラウザの仕組み上、<b>最初に1回だけ</b>そのフォルダを選ぶ必要があります。</p>
+${htmlDir?`<p class="dref">このHTMLの場所：<br><code style="word-break:break-all">${esc(htmlDir)}</code></p>`:''}
+<div class="row end"><button class="btn ghost" data-io="wd-skip">今回は選ばずに続ける</button><button class="btn pri" data-io="wd-pick">フォルダを選ぶ</button></div>`
+  :`<h2>作業フォルダを設定しました</h2><p>作業フォルダ：<b>${esc(workDir?workDir.name:'')}</b></p>${wdNote?`<p class="warn">${esc(wdNote)}</p>`:''}
+<div class="row end"><button class="btn ghost" data-io="wd-pick">選び直す</button><button class="btn pri" data-io="wd-go">${go}</button></div>`}
+async function pickWork(){try{const h=await window.showDirectoryPicker({id:'advwork',startIn:workDir||wellKnown()});workDir=h;idbSet('workdir',h);
+    wdNote='';if(htmlName){try{await h.getFileHandle(htmlName)}catch(e){wdNote=`選んだフォルダに「${htmlName}」が見つかりませんでした。このフォルダのままでも使えます。`}}renderIO();return true}
+  catch(e){if(e.name!=='AbortError')toast('フォルダを選べませんでした');return false}}
+async function save(as,quiet){
+  if(saving)return;
+  if(!FS){downloadText(fname('.json'),JSON.stringify(S,null,2),'application/json');dirty=false;S.savedAt=Date.now();stash();renderStatus();toast('JSONファイルとしてダウンロードしました');return}
+  try{
+    if(as||!fh){if(!workDir&&!wdAsked&&window.showDirectoryPicker){askWorkDir(Object.assign(()=>save(as,quiet),{kind:'save'}));return}
+      fh=await window.showSaveFilePicker({suggestedName:fname('.json'),types:FT,excludeAcceptAllOption:true,startIn:workDir||wellKnown()});keepHandle(fh);permOK=false}
+    if(!permOK){let p=await fh.queryPermission({mode:'readwrite'});if(p!=='granted'){if(quiet)return;p=await fh.requestPermission({mode:'readwrite'})}if(p!=='granted')throw Object.assign(new Error(),{name:'Perm'});permOK=true}
+    saving=true;renderStatus();S.savedAt=Date.now();
+    const w=await fh.createWritable();await w.write(JSON.stringify(S,null,2));await w.close();
+    dirty=false;stash();const bk=await writeBackup(!quiet);if(!quiet)toast(fh.name+' に保存しました'+(bk?'（控えも残しました）':''))}
+  catch(e){if(e.name==='Perm')toast('ファイルへの書き込みが許可されませんでした');else if(e.name!=='AbortError')toast('保存できませんでした：'+(e.message||e.name))}
+  saving=false;renderStatus()}
+let bakDir=null,outDir=null,lastBak=0;
+const idbSet=(k,v)=>idb('readwrite',s=>v?s.put(v,k):s.delete(k)).catch(()=>{});
+const stamp=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
+async function writeBackup(force){if(!bakDir)return '';try{let p=await bakDir.queryPermission({mode:'readwrite'});if(p!=='granted'){if(!force)return '';p=await bakDir.requestPermission({mode:'readwrite'})}if(p!=='granted')return '';
+  if(!force&&Date.now()-lastBak<30*60e3)return '';const name=fname('_'+stamp()+'.json');const h=await bakDir.getFileHandle(name,{create:true}),w=await h.createWritable();await w.write(JSON.stringify(S,null,2));await w.close();lastBak=Date.now();renderIO();return name}catch(e){return ''}}
+function renderIO(){const wd=$('#wdst');if(wd){const ok=!!window.showDirectoryPicker;$('#wd-change').hidden=!ok;$('#wd-change').textContent=workDir?'作業フォルダを選び直す':'作業フォルダを選ぶ';
+    wd.innerHTML=!ok?'このブラウザでは使えません（ChromeかEdgeで使えます）。':(workDir?`<b>${esc(workDir.name)}</b>　保存・開くの画面はここから始まります。`:'未設定です。保存・開くの画面の開始位置になります。')+(htmlDir?`<br><small>このHTMLの場所：<code style="word-break:break-all">${esc(htmlDir)}</code></small>`:'')}
+  const st=$('#bakst');if(!st)return;const ok=!!window.showDirectoryPicker;$('#bak-pick').hidden=!ok;$('#bak-now').hidden=!ok||!bakDir;
+  st.textContent=!ok?'このブラウザでは使えません（ChromeかEdgeで使えます）。':bakDir?`保存先：${bakDir.name}　（保存のたび。自動保存は30分に1回）${lastBak?'　最後の控え：'+new Date(lastBak).toLocaleTimeString('ja-JP'):''}`:'保存先が未設定です。'}
+async function pickBak(){try{bakDir=await window.showDirectoryPicker({id:'advbak',mode:'readwrite',startIn:startAt()});idbSet('bakdir',bakDir);renderIO();const n=await writeBackup(true);toast(n?`控えを ${bakDir.name} に残しました`:'控えの保存先を設定しました')}catch(e){if(e.name!=='AbortError')toast('フォルダを選べませんでした')}}
+/* ---------- Naninovel 書き出し ---------- */
+const escN=t=>t.replace(/[\[\]{}]/g,c=>'\\'+c);
+const lineN=t=>{const v=escN(t);return /^[ \t　]*[@#;]/.test(v)?'[]'+v:v};
+function naniGroups(){const NN=S.naninovel,g=CH.map(c=>({file:c.chap.file,c,ns:members(c.id)})),loose=ORD.filter(n=>!MEM.has(n.id));if(loose.length)g.push({file:NN.loose,c:null,ns:loose});return g}
+function buildNani(){const NN=S.naninovel,issues=[],files=[],groups=naniGroups(),fset=new Set();
+  for(const g of groups){if(!IDRX.test(g.file))issues.push({lv:'err',m:`ファイル名「${g.file||'（空）'}」は使えません（英字で始まる半角英数字と _）`});else if(fset.has(g.file.toLowerCase()))issues.push({lv:'err',m:`ファイル名「${g.file}」が重複しています`});fset.add(g.file.toLowerCase())}
+  const noId=new Map(),badId=new Set(),unk=new Map(),fileOf=id=>{const m=MEM.get(id);return m?node(m).chap.file:NN.loose},ts=new Date().toLocaleString('ja-JP');let lines=0;
+  for(const g of groups){const o=['; ==================================================','; ADVテキスト管理から自動で書き出したファイルです。直接編集しないでください。','; 原本を直して書き出し直すと、このファイルは上書きされます。',
+      `; ${g.c?chName(g.c)+' ／ '+chRange(g.c.id):'章に入っていないシーン'}`,`; 書き出し：${ts}`];
+    for(const w of S.worlds.filter(w=>g.ns.some(n=>!isCommon(n)&&WM.get(n.id).has(w.id))))o.push(`; 世界線「${w.name}」${w.memo?'：'+w.memo.replace(/\s*\n\s*/g,' '):''}`);
+    o.push('; ==================================================','');
+    for(const n of g.ns){const pl=placeOf(n),bk=pl&&NN.places[pl.id],cs=cast(n).list;
+      o.push(`# ${n.sid}`,`; ${n.title||'無題'} ／ ${n.date?fmtD(n.date):'日付未設定'} ／ 柱：${pl?pl.name+(bk?`（${bk}）`:''):'なし'} ／ 世界線：${isCommon(n)?'共通':S.worlds.filter(w=>WM.get(n.id).has(w.id)).map(w=>w.name).join('・')}`);
+      if(cs.length)o.push('; 登場：'+cs.map(x=>entry(x.id).name+(x.auto?'':'（台詞なし）')).join('、'));
+      const nx=n.next.filter(e=>node(e.to));if(nx.length)o.push('; 次へ：'+nx.map(e=>{const f=fileOf(e.to),t=node(e.to);return (f===g.file?'#':f+'#')+t.sid+(e.label?`「${e.label}」`:'')}).join(' ／ '));
+      for(const raw of n.text.split('\n')){const t=plain(raw).replace(/\s+$/,'');if(!t.trim())continue;lines++;const sp=spk(t);
+        if(sp&&sp.reg){const id=NN.chars[sp.w.id]||'';let body=sp.body;if(/^[：:]/.test(body))body=body.slice(1).trim();if(!NN.keep&&/^「[\s\S]*」$/.test(body))body=body.slice(1,-1);
+          if(!id){noId.set(sp.w.name,(noId.get(sp.w.name)||0)+1);o.push(`; TODO: 話者「${sp.w.name}」のキャラクターIDが未設定`,lineN(t))}
+          else{if(!IDRX.test(id))badId.add(`${sp.w.name}（${id}）`);o.push(`${id}: ${escN(body)}`)}}
+        else{if(sp)unk.set(sp.name,(unk.get(sp.name)||0)+1);o.push(lineN(t))}}
+      o.push('@return','')}
+    files.push({name:g.file+'.nani',text:o.join('\n')})}
+  for(const [k,c] of noId)issues.push({lv:'warn',m:`「${k}」のキャラクターIDが未設定です（${c}行は地の文として書き出し、TODOコメントを付けます）`});
+  if(badId.size)issues.push({lv:'err',m:`キャラクターIDに使えない文字があります：${[...badId].join('、')}`});
+  for(const [k,c] of unk)issues.push({lv:'warn',m:`話者「${k}」がWikiの人物に未登録です（${c}行は地の文として書き出します）`});
+  const lw=S.nodes.reduce((a,n)=>a+lintWarn(n),0);if(lw)issues.push({lv:'warn',m:`書き方チェックの要確認が ${lw} 件あります`});
+  return {files,issues,lines}}
+function zipFiles(files){const enc=new TextEncoder(),T=new Uint32Array(256).map((_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0});
+  const crc=b=>{let c=0xFFFFFFFF;for(const x of b)c=T[(c^x)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0},parts=[],cd=[];let off=0;
+  for(const f of files){const nm=enc.encode(f.name),d=enc.encode(f.text),c=crc(d),lh=new DataView(new ArrayBuffer(30)),ch=new DataView(new ArrayBuffer(46));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint32(14,c,true);lh.setUint32(18,d.length,true);lh.setUint32(22,d.length,true);lh.setUint16(26,nm.length,true);
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint32(16,c,true);ch.setUint32(20,d.length,true);ch.setUint32(24,d.length,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    parts.push(new Uint8Array(lh.buffer),nm,d);cd.push(new Uint8Array(ch.buffer),nm);off+=30+nm.length+d.length}
+  const size=cd.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:'application/zip'})}
+function renderNdlg(){const NN=S.naninovel,groups=naniGroups(),ppl=S.wiki.filter(w=>w.cat==='人物'),pls=S.wiki.filter(w=>w.cat==='場所'),FSd=!!window.showDirectoryPicker;
+  const lc=new Map();for(const n of S.nodes)for(const raw of n.text.split('\n')){const sp=spk(plain(raw));if(sp&&sp.reg)lc.set(sp.w.id,(lc.get(sp.w.id)||0)+1)}
+  $('#nbody').innerHTML=`<div class="dsec"><h3>書き出し先</h3><div class="dref">${FSd?(outDir?`フォルダ：<b>${esc(outDir.name)}</b>`:'まだ選んでいません（書き出すときに選びます）'):'このブラウザではzipファイルでダウンロードします。'}</div>${FSd?`<div class="row" style="margin-top:8px"><button class="btn sm" data-io="nani-dir">${outDir?'書き出し先を変える':'書き出し先を選ぶ'}</button></div>`:''}
+<p class="caution">シナリオ用フォルダの中に、書き出し専用のフォルダ（例：Assets/Scenario/Text）を作って選んでください。同じ名前のファイルは毎回上書きされます。</p></div>
+<div class="dsec"><h3>章 → ファイル</h3><table class="ntab"><tr><th>章</th><th>ファイル名（.nani）</th><th></th></tr>${groups.map(g=>`<tr><td>${g.c?esc(chName(g.c)):'章に入っていないシーン'}</td><td>${g.c?`<input data-chf="${esc(g.c.id)}" value="${esc(g.file)}" spellcheck="false">`:`<input id="nn-loose" value="${esc(NN.loose)}" spellcheck="false">`}</td><td class="n">${g.ns.length}シーン</td></tr>`).join('')}</table></div>
+<div class="dsec"><h3>人物 → キャラクターID</h3>${ppl.length?`<table class="ntab"><tr><th>人物</th><th>Naninovelのキャラクター ID</th><th></th></tr>${ppl.map(w=>`<tr><td>${esc(w.name)}</td><td><input data-nc="${esc(w.id)}" value="${esc(NN.chars[w.id]||'')}" placeholder="例：Minato" spellcheck="false"></td><td class="n">台詞${lc.get(w.id)||0}行</td></tr>`).join('')}</table>`:'<p class="note">Wikiに「人物」がありません。</p>'}</div>
+<div class="dsec"><h3>場所 → 背景ID（任意）</h3>${pls.length?`<table class="ntab"><tr><th>場所</th><th>背景 ID（コメントに書くだけで、命令は出しません）</th></tr>${pls.map(w=>`<tr><td>${esc(w.name)}</td><td><input data-np="${esc(w.id)}" value="${esc(NN.places[w.id]||'')}" placeholder="例：Station" spellcheck="false"></td></tr>`).join('')}</table>`:'<p class="note">Wikiに「場所」がありません。</p>'}</div>
+<div class="dsec"><h3>書き方</h3><label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="nn-keep"${NN.keep?' checked':''}> 台詞のかぎ括弧「」を残す</label>
+<p class="caution">各シーンは「# シーンID」から「@return」までで書き出します。日付・柱・世界線・次のシーンは ; のコメントで残し、分岐や演出の命令は出しません。[[用語]] は括弧を外し、[ ] { } は自動でエスケープします。</p></div>
+<div class="dsec"><h3>チェック</h3><div id="ncheck"></div></div>`;renderNcheck()}
+function renderNcheck(){const r=buildNani(),bad=r.issues.some(i=>i.lv==='err');$('#ncheck').innerHTML=`<ul class="iss">${r.issues.map(i=>`<li class="${i.lv}">${esc(i.m)}</li>`).join('')||'<li class="ok">問題はありません。</li>'}<li class="ok">${r.files.length}ファイル・本文${r.lines}行を書き出します：${r.files.map(f=>esc(f.name)).join('、')}</li></ul>`;$('#nani-run').disabled=bad}
+async function pickOut(){try{outDir=await window.showDirectoryPicker({id:'advnani',mode:'readwrite',startIn:startAt()});idbSet('outdir',outDir);renderNdlg();return true}catch(e){if(e.name!=='AbortError')toast('フォルダを選べませんでした');return false}}
+async function runNani(){const r=buildNani();if(r.issues.some(i=>i.lv==='err')){toast('エラーを直してから書き出してください');return}
+  if(!window.showDirectoryPicker){downloadText(fname('_naninovel.zip'),zipFiles(r.files),'application/zip');toast(`${r.files.length}ファイルをzipでダウンロードしました`);return}
+  try{if(!outDir&&!await pickOut())return;let p=await outDir.queryPermission({mode:'readwrite'});if(p!=='granted')p=await outDir.requestPermission({mode:'readwrite'});if(p!=='granted'){toast('フォルダへの書き込みが許可されませんでした');return}
+    for(const f of r.files){const h=await outDir.getFileHandle(f.name,{create:true}),w=await h.createWritable();await w.write(f.text);await w.close()}
+    toast(`${outDir.name} に ${r.files.length} ファイルを書き出しました`)}catch(e){toast('書き出せませんでした：'+(e.message||e.name))}}
+function loadProject(o,h){if(!o||!Array.isArray(o.nodes))throw new Error('形式が違います');snap();S=norm(o);sel=null;back=null;fh=h||null;permOK=false;keepHandle(fh);dirty=false;stash();renderAll();requestAnimationFrame(fit);$('#dlg').hidden=true;toast(`読み込みました（シーン${S.nodes.length}・Wiki${S.wiki.length}）`,true)}
+async function openFile(){
+  if(dirty&&!fh)toast('いまの内容は「元に戻す」で呼び戻せます');
+  if(!window.showOpenFilePicker){$('#f-import').click();return}
+  if(!workDir&&!wdAsked&&window.showDirectoryPicker){askWorkDir(Object.assign(()=>openFile(),{kind:'open'}));return}
+  try{const [h]=await window.showOpenFilePicker({types:FT,excludeAcceptAllOption:true,startIn:startAt()});loadProject(JSON.parse(await (await h.getFile()).text()),h)}
+  catch(e){if(e.name!=='AbortError')toast('このファイルは読み込めませんでした（このアプリで保存した.jsonを選んでください）')}}
+function newProject(){snap();S=norm({title:'新しいプロジェクト'});sel=null;back=null;fh=null;permOK=false;keepHandle(null);dirty=false;stash();renderAll();V={x:60,y:60,k:1};applyView();toast('新しいプロジェクトを作りました',true)}
+
+/* ---------- 描画 ---------- */
+const matchN=(n,k)=>(n.title+'\n'+n.text+'\n'+(placeOf(n)?.name||'')+'\n'+cast(n).list.map(c=>entry(c.id).name).join(' ')).toLowerCase().includes(k);
+const matchW=(w,k)=>(w.name+'\n'+w.aliases.join(' ')+'\n'+w.body).toLowerCase().includes(k);
+let view='node',GW=72;
+const PAL=['#3d6fd6','#d2552b','#2a9a6c','#9553c6','#b98310','#cf3f7c','#1e8aa0','#6f7d22','#8c5a42','#5560a8'];
+function placeColor(id){const i=S.wiki.filter(w=>w.cat==='場所').findIndex(w=>w.id===id);return i<0?'#8f8b83':PAL[i%PAL.length]}
+function setView(v){view=v;$$('.vtabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  $('#stage').hidden=v!=='node';$('#gantt').hidden=$('#legend').hidden=$('#gz').hidden=v!=='gantt';
+  if(v==='gantt')renderGantt();else requestAnimationFrame(applyView)}
+function renderGantt(){if(view!=='gantt')return;const G=$('#gantt');
+  const dated=ORD.filter(n=>n.date),und=ORD.filter(n=>!n.date),cols=[],days=[];
+  if(dated.length){const by=new Map();for(const n of dated){if(!by.has(n.date))by.set(n.date,[]);by.get(n.date).push(n)}
+    let d=dated[0].date;const end=dated[dated.length-1].date;
+    while(d<=end){const sc=by.get(d);
+      if(sc){days.push({d,span:sc.length});sc.forEach(n=>cols.push({n}));d=addDays(d,1)}
+      else{let run=0,e=d;while(!by.has(e)&&e<=end&&run<100000){run++;e=addDays(e,1)}
+        if(run<=2)for(let k=0;k<run;k++){days.push({d:addDays(d,k),span:1,empty:true});cols.push({w:24})}
+        else{days.push({d,gap:run,span:1});cols.push({w:48,gap:true})}
+        d=e}}}
+  if(und.length){days.push({none:true,span:und.length});und.forEach(n=>cols.push({n}))}
+  const months=[];for(const x of days){const k=x.none?'none':x.d.slice(0,7),l=months[months.length-1];if(l&&l.k===k)l.span+=x.span;else months.push({k,span:x.span})}
+  const ppl=S.wiki.filter(w=>w.cat==='人物'),idx=new Map(ORD.map((n,i)=>[n.id,i]));
+  const cm=new Map(S.nodes.map(n=>[n.id,new Map(cast(n).list.map(c=>[c.id,c]))]));
+  const firstOf=w=>{const i=ORD.findIndex(n=>cm.get(n.id).has(w.id));return i<0?1e9:i};
+  ppl.sort((a,b)=>firstOf(a)-firstOf(b));
+  const sid=sel&&sel.t==='n'?sel.id:null;
+  const tip=n=>{const c=[...cm.get(n.id).values()].map(x=>entry(x.id).name+(x.auto?`（台詞${x.lines}）`:'（台詞なし）')).join('・');return `${n.chap?'【'+chName(n)+' 開始】\n':''}${isCommon(n)?'':'〔'+S.worlds.filter(w=>WM.get(n.id).has(w.id)).map(w=>w.name).join('・')+'〕\n'}${NUM.get(n.id)}. ${n.title||'無題'}（${n.sid}）\n${n.date?fmtD(n.date):'日付未設定'}　${placeOf(n)?'○'+placeOf(n).name:'柱なし'}${c?'\n'+c:''}`};
+  const bar=(n,ns)=>`<button class="gb${ns?' ns':''}${n.chap?' chs':''}${sid===n.id?' on':''}${inW(n)?'':' wfade'}" style="--c:${placeColor(placeOf(n)?.id)}" data-sel="n:${esc(n.id)}" title="${esc(tip(n))}"><b>${NUM.get(n.id)}</b> ${esc(n.title||'無題')}</button>`;
+  const cell=(c,inner)=>c.n?`<td class="${sid===c.n.id?'selc':''}">${inner}</td>`:`<td class="${c.gap?'gap':''}"></td>`;
+  const W=150+cols.reduce((a,c)=>a+(c.n?GW:c.w),0);
+  const wd=d=>dobj(d).getUTCDay();
+  let h=`<table class="gt" style="width:${W}px"><colgroup><col style="width:150px">${cols.map(c=>`<col style="width:${c.n?GW:c.w}px">`).join('')}</colgroup><thead>
+<tr><th class="nm" rowspan="2">キャラクター</th>${months.map(m=>`<th colspan="${m.span}">${m.k==='none'?'日付未設定':`${+m.k.slice(0,4)}年${+m.k.slice(5)}月`}</th>`).join('')}</tr>
+<tr>${days.map(x=>x.none?`<th colspan="${x.span}">—</th>`:x.gap?`<th class="gap" title="${x.gap}日間シーンなし">${x.gap}日</th>`:`<th colspan="${x.span}" class="${['sun','','','','','','sat'][wd(x.d)]}" title="${fmtD(x.d)}">${x.empty?+x.d.slice(8):`${+x.d.slice(5,7)}/${+x.d.slice(8)} ${WD[wd(x.d)]}`}</th>`).join('')}</tr></thead><tbody>
+<tr class="ov"><th class="nm"><button disabled>全シーン<small>${S.nodes.length}</small></button></th>${cols.map(c=>cell(c,c.n?bar(c.n,false):'')).join('')}</tr>`;
+  for(const w of ppl){let k=0;const cells=cols.map(c=>{if(!c.n)return cell(c,'');const x=cm.get(c.n.id).get(w.id);if(x)k++;return cell(c,x?bar(c.n,!x.auto):'')}).join('');
+    h+=`<tr class="${k?'':'dim'}"><th class="nm"><button data-sel="w:${esc(w.id)}" title="Wikiを開く"><span>${esc(w.name)}</span><small>${k}場面</small></button></th>${cells}</tr>`}
+  h+='</tbody></table>'+(ppl.length?'':'<p class="gempty">Wikiに「人物」を登録すると、キャラクターごとの行ができます。</p>');
+  const sl=G.scrollLeft,st=G.scrollTop;G.innerHTML=h;G.scrollLeft=sl;G.scrollTop=st;
+  const used=[...new Set(S.nodes.map(n=>placeOf(n)?.id||''))];
+  $('#legend').innerHTML=used.map(id=>`<span><i style="--c:${placeColor(id)}"></i>${id?'○'+esc(entry(id).name):'柱なし'}</span>`).join('')+'<span><i class="ns"></i>枠だけ＝台詞なしで登場</span><span><i class="chs"></i>赤太枠＝章の開始</span>'+(curW?`<span>薄い帯＝「${esc(world(curW).name)}」にないシーン</span>`:'')}
+function renderAll(){setTimeout(renderHelp,0);setTimeout(renderWorlds,0);buildMatcher();reorder();renderNodes();renderSide();renderPanel();renderStatus();$('#p-title').value=S.title}
+function cardHTML(n){const k=q.toLowerCase();const sc=sel&&sel.t==='n'&&sel.id===n.id?' sel':'';
+    if(n.chap&&!n.chap.open){const ms=members(n.id),dim=q&&!ms.some(m=>matchN(m,k));
+      const g=geo(n);return `<div class="node folder${sc}${dim?' dim':''}${inWrep(n)?'':' wfade'}" data-id="${esc(n.id)}" style="left:${g.x}px;top:${g.y}px"><div class="gl" data-ch="${esc(n.id)}" title="ドラッグで章ごと移動"><button class="ctog" data-id="${esc(n.id)}">ひらく</button><b>${esc(chName(n))}</b></div><div class="nd">${ms.length}シーン ・ ${chRange(n.id)}</div><div class="fb">${ms.slice(0,4).map(m=>NUM.get(m.id)+' '+esc(m.title||'無題')).join('／')}${ms.length>4?' ほか':''}</div><span class="in"></span></div>`}
+    const ex=n.text.split('\n').filter(Boolean).slice(0,3).join('\n');
+    return `<div class="node${sc}${q&&!matchN(n,k)?' dim':''}${inW(n)?'':' wfade'}" data-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px"><div class="nh"><span class="no">${NUM.get(n.id)||''}</span><b>${esc(n.title||'無題')}</b>${(()=>{const c=lintWarn(n);return c?`<span class="bt" title="書き方チェック">要確認${c}</span>`:''})()}${n.chap?`<span class="tag">第${CHI.get(n.id)}章</span>`:''}</div><div class="nd${BAD.has(n.id)?' bad':''}${n.date?'':' none'}">${n.date?(BAD.has(n.id)?'日付矛盾 ・ ':'')+fmtD(n.date):'日付未設定'}${placeOf(n)?' ・ ○'+esc(placeOf(n).name):''}</div>${wBadges(n)}${(()=>{const c=cast(n).list;return c.length?`<div class="nc">${c.map(x=>esc(entry(x.id).name)).join('・')}</div>`:''})()}<div class="nb">${ex?rich(ex):'<i>本文なし</i>'}</div><span class="in"></span><span class="out" title="ドラッグして次のシーンへつなぐ"></span></div>`}
+function renderNodes(){$('#nodes').innerHTML=S.nodes.filter(n=>!isHidden(n)).map(cardHTML).join('');
+  HC=new Map($$('#nodes .node').map(el=>[el.dataset.id,el.offsetHeight]));
+  renderEdges();applyView();renderGantt()}
+/* 打っているシーンのカードだけを描き直す（たたんだ章の中なら章のカード） */
+function renderCard(n){const t=isHidden(n)?node(MEM.get(n.id)):n;if(!t)return;const el=$(`.node[data-id="${CSS.escape(t.id)}"]`);if(!el){renderNodes();return}
+  const h0=el.offsetHeight;el.outerHTML=cardHTML(t);const ne=$(`.node[data-id="${CSS.escape(t.id)}"]`);const h1=ne?ne.offsetHeight:h0;HC.set(t.id,h1);if(h1!==h0||t!==n)renderEdges()}
+/* 一覧・工程表など全体の更新は、打つ手が止まってから */
+function lazy(full){lazy.full=lazy.full||full;clearTimeout(lazy.h);lazy.h=setTimeout(()=>{const f=lazy.full;lazy.full=false;if(f)renderNodes();else renderGantt();renderSide();if(f&&sel&&sel.t==='w'&&entry(sel.id))wikiExtras(entry(sel.id))},400)}
+const FW=280;
+function geo(n){if(n.chap&&!n.chap.open){let x0=1e9,y0=1e9;for(const m of members(n.id)){x0=Math.min(x0,m.x);y0=Math.min(y0,m.y)}return {x:x0-22,y:y0-56,w:FW}}return {x:n.x,y:n.y,w:NW}}
+function renderGroups(){let h='';
+  for(const c of CH){if(!c.chap.open)continue;const ms=members(c.id).filter(m=>!isHidden(m));if(!ms.length)continue;
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const m of ms){x0=Math.min(x0,m.x);y0=Math.min(y0,m.y);x1=Math.max(x1,m.x+NW);y1=Math.max(y1,m.y+(HC.get(m.id)||150))}
+    const P=22;h+=`<div class="grp" style="left:${x0-P}px;top:${y0-P-34}px;width:${x1-x0+2*P}px;height:${y1-y0+2*P+34}px"><div class="gl" data-ch="${esc(c.id)}" title="ドラッグで章ごと移動"><button class="ctog" data-id="${esc(c.id)}">たたむ</button><b>${esc(chName(c))}</b><small>${ms.length}シーン ・ ${chRange(c.id)}</small></div></div>`}
+  $('#groups').innerHTML=h}
+function curve(x1,y1,x2,y2){const d=Math.max(50,Math.abs(x2-x1)/2);return `M${x1} ${y1}C${x1+d} ${y1},${x2-d-8} ${y2},${x2-8} ${y2}`}
+function renderEdges(tmp){let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>',lb='';
+  const seen=new Set();
+  for(const n0 of S.nodes)for(const e of n0.next){const a=repId(n0.id),b=repId(e.to),n=node(a),t=node(b);if(!t||a===b||seen.has(a+'>'+b))continue;seen.add(a+'>'+b);
+    const gn=geo(n),gt=geo(t),d=curve(gn.x+gn.w+6,gn.y+PY,gt.x-2,gt.y+PY);
+    const direct=a===n0.id&&b===e.to,ws=[];
+    const fade=!(inWrep(n)&&inWrep(t))?' wfade':'';
+    h+=`<path class="e${fade}" d="${d}" marker-end="url(#ar)"${ws.length===1?` style="stroke:${ws[0].color}"`:''}/><path class="hit" data-from="${esc(n.id)}" d="${d}"/>`;
+    const txt=(direct?e.label:'')+(ws.length?`〔${ws.map(w=>w.name).join('・')}〕`:'');
+    if(txt)lb+=`<text class="el${fade}" x="${(gn.x+gn.w+gt.x)/2}" y="${(gn.y+gt.y)/2+PY-8}" text-anchor="middle">${esc(txt)}</text>`}
+  if(tmp)h+=`<path class="e tmp" d="${curve(...tmp)}"/>`;
+  $('#edges').innerHTML=h+lb;renderGroups()}
+function applyView(){$('#world').style.transform=`translate(${V.x}px,${V.y}px) scale(${V.k})`;const st=$('#stage').style,g=24*V.k;st.backgroundSize=`${g}px ${g}px`;st.backgroundPosition=`${V.x}px ${V.y}px`;$('#zl').textContent=Math.round(V.k*100)+'%'}
+function counts(){const c=new Map();for(const n of S.nodes){const ids=new Set([...mentions(n.text).ids.keys(),...n.chars]);if(n.place)ids.add(n.place);for(const id of ids)c.set(id,(c.get(id)||0)+1)}return c}
+function renderSide(){$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));const k=q.toLowerCase(),L=$('#list');
+  if(tab==='time'){
+    const item=n=>`<button class="li${sel&&sel.t==='n'&&sel.id===n.id?' on':''}${inW(n)?'':' wfade'}" data-sel="n:${esc(n.id)}"><span class="no">${NUM.get(n.id)}</span><span><b>${esc(n.title||'無題')}</b><small>${placeOf(n)?'○'+esc(placeOf(n).name)+'　':''}${esc(plain(n.text.split('\n').find(Boolean)||''))}</small></span>${BAD.has(n.id)?'<span class="bt">日付矛盾</span>':n.chap?'<span class="tag">開始</span>':n.next.length>1?`<span class="br">分岐 ${n.next.length}</span>`:''}</button>`;
+    const groups=CH.map(c=>({c,ns:members(c.id)})),loose=ORD.filter(n=>!MEM.has(n.id));if(loose.length)groups.push({c:null,ns:loose});
+    let h='';
+    for(const g of groups){const ns=g.ns.filter(n=>!q||matchN(n,k));if(q&&!ns.length)continue;const open=!!q||!g.c||g.c.chap.open;
+      h+=g.c?`<div class="fold"><button class="ftog" data-act="ch-toggle" data-id="${esc(g.c.id)}" aria-label="${open?'たたむ':'ひらく'}" aria-expanded="${open}">${open?'▾':'▸'}</button><button class="fname" data-sel="n:${esc(g.c.id)}"><b>${esc(chName(g.c))}</b><small>${chRange(g.c.id)} ・ ${g.ns.length}シーン</small></button></div>`
+        :`<div class="fold"><span class="ftog">·</span><span class="fname"><b>章に入っていないシーン</b><small>${g.ns.length}シーン${CH.length?'':' ・ シーンを選んで「章の開始にする」'}</small></span></div>`;
+      if(open){let cur=null;h+='<div class="fkids">'+ns.map(n=>{const hd=n.date!==cur?`<div class="cat">${n.date?fmtD(n.date):'日付未設定'}</div>`:'';cur=n.date;return hd+item(n)}).join('')+'</div>'}}
+    L.innerHTML=(h||`<p class="empty">${q?'一致するシーンはありません':'シーンはまだありません'}</p>`)+'<button class="btn add" data-act="addnode">＋ シーンを追加</button>'}
+  else{const c=counts();
+    L.innerHTML=(CATS.map(cat=>{const ws=S.wiki.filter(w=>w.cat===cat&&(!q||matchW(w,k)));if(!ws.length)return '';
+      return `<div class="cat">${cat}</div>`+ws.map(w=>`<button class="li w${sel&&sel.t==='w'&&sel.id===w.id?' on':''}" data-sel="w:${esc(w.id)}"><span><b>${esc(w.name||'名称未設定')}</b><small>${esc(w.aliases.join('、')||plain(w.body).split('\n')[0])}</small></span><span class="cnt" title="登場シーン数">${c.get(w.id)||0}</span></button>`).join('')}).join('')||`<p class="empty">${q?'一致する項目はありません':'Wiki項目はまだありません'}</p>`)+'<button class="btn add" data-act="addw">＋ Wiki項目を追加</button>'}}
+function opts(cur,skip){return ORD.filter(n=>n.id!==skip).map(n=>`<option value="${esc(n.id)}"${n.id===cur?' selected':''}>${NUM.get(n.id)}. ${esc(n.title||'無題')}</option>`).join('')}
+const HELP={
+title:['タイトル','シーンの見出しです。ノード画面のカード、左の一覧、工程表の帯に表示されます。'],
+date:['日付','物語の中の日付です。左の「時系列」と工程表はこの日付順に並びます。「前と同じ日」「翌日」「1週間後」で前のシーンの日付から選べます。前のシーンより前の日付は確定できず、次のシーンより後になるときは注意が出ます。章の開始シーンは日付が必須で、消せません。'],
+chap:['章','「このシーンを章の開始にする」と、ここから先につながるシーンが、次の章の開始シーンまでひとつの章（フォルダ）にまとまります。章の開始には日付が必要です。章はノード画面で「たたむ」と1枚のカードになり、工程表では赤い太枠で示されます。'],
+world:['世界線','このシーンが属する世界線（パラレルワールド）を選びます。複数選べます。どれも選ばない、または全部選んだシーンは全世界線で共通です。中央上で世界線を選ぶと、それ以外のシーンが薄く表示されます。新しく作った次のシーンは、元のシーンの設定を引き継ぎます。'],
+place:['柱（場所）','シーンの場所です。Wikiの「場所」から選ぶか、「＋ 新しい場所を登録…」でその場で追加します。工程表の帯はこの柱ごとに色分けされます。'],
+cast:['登場キャラクター','本文に 名前「台詞」、名前（心の声）、名前：台詞 と書くと、話者が自動で入り、台詞の数が数えられます。Wikiに未登録の話者は点線で表示され、押すと人物として登録できます。台詞のないキャラクターは下の選択欄から追加し、×で外せます。'],
+text:['本文','1行30字（全角）で折り返して表示します。右上の数字は、空白を除いた字数と、30字で折り返したときの行数です。半角英数字は全角の約半分の幅で数えます。[[用語]] と書くとWikiを呼び出せます（[[ と打つと候補が出ます）。[[用語|表示名]] も使えます。Wikiに登録した名前や別名は、括弧なしでも自動で色がつきます。'],
+preview:['プレビュー','書いた内容の見え方です。色のついた語にマウスを乗せると説明が出て、クリックするとWikiが開きます。朱色の語は未登録で、クリックするとWiki項目を作れます。'],
+terms:['出てくる用語','このシーンに出てくるWikiの項目と回数です。朱色の「＋」は未登録の [[用語]] で、押すと登録できます。'],
+next:['次へ・選択肢','このシーンの次につながるシーンです。選択肢の文言を書くと、ノード画面の線の上に表示されます。カード右の朱い○をドラッグしてもつなげます。'],
+wname:['名前','項目の名前です。本文に同じ文字が出てくると、自動で色がつきます。'],
+walias:['別名・表記ゆれ','読み、あだ名、肩書などの別の呼び方を、読点かカンマ区切りで書きます。本文中のこれらの語も同じ項目にリンクし、台詞の話者の判定にも使われます。'],
+wcat:['分類','「人物」は工程表の行と登場キャラクターに、「場所」は柱の選択肢に使われます。'],
+wbody:['説明','項目の説明です。[[ と打つと、ほかの項目へのリンクを入れられます。'],
+sid:['シーンID','シーンごとに変わらない識別子です。Naninovelに書き出すときのラベル名になります（# s0003 など）。日付順の番号は日付を変えると振り直されますが、このIDは変わりません。英字で始まる半角英数字と _ が使えます。Naninovel側の進行スクリプトから呼ぶ名前になるので、書き出した後は変えないでください。'],
+chid:['章ID','この章を書き出すときのファイル名です（ch01 → ch01.nani）。英字で始まる半角英数字と _ が使えます。Naninovel側から「ch01#s0003」のように呼ぶので、書き出した後は変えないでください。'],
+lint:['書き方チェック','Naninovelに変換するときに問題になりそうな行を知らせます。「行目」は改行で区切った行の番号です。話者は行の頭に書き（湊「……」）、1行に1発言にすると、正しく台詞として書き出せます。地の文の途中の「」は、引用などで意図どおりなら気にしなくて構いません。'],
+bak:['控え（バックアップ）','フォルダを選んでおくと、保存のたびに「プロジェクト名_日付-時刻.json」という控えがそのフォルダに残ります（自動保存では30分に1回）。原本を間違えて上書きしても、控えを「JSONファイルを読み込む」で開けば戻せます。ChromeかEdgeで使えます。'],
+backs:['登場シーン','この項目が出てくるシーンを日付順に並べます。本文に出てくるシーンのほか、柱として使ったシーンと、台詞なしで登場するシーンも含みます。最初のシーンに「初登場」の印がつきます。']};
+const hq=k=>`<button type="button" class="hq" data-hq="${k}" aria-label="${HELP[k][0]}の説明" aria-expanded="false">?</button>`;
+function hideHq(){const h=$('#hpop');if(h.hidden)return;h.hidden=true;$$('.hq[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'))}
+function showHq(b){const h=$('#hpop');if(b.getAttribute('aria-expanded')==='true'){hideHq();return}hideHq();const [t,d]=HELP[b.dataset.hq]||['',''];
+  h.innerHTML=`<b>${esc(t)}</b>${esc(d)}`;h.hidden=false;b.setAttribute('aria-expanded','true');
+  const r=b.getBoundingClientRect(),w=h.offsetWidth,ht=h.offsetHeight;h.style.left=Math.max(12,Math.min(r.left-12,innerWidth-w-12))+'px';h.style.top=(r.bottom+ht+12>innerHeight?r.top-ht-6:r.bottom+6)+'px'}
+function renderPanel(){const P=$('#panel');hideHq();
+  const n=sel&&sel.t==='n'&&node(sel.id),w=sel&&sel.t==='w'&&entry(sel.id);
+  if(n){P.innerHTML=`<div class="ph">シーン ${NUM.get(n.id)} / ${S.nodes.length}${n.chap?` <span class="tag">第${CHI.get(n.id)}章の開始</span>`:''}${S.worlds.length?(isCommon(n)?' ・ 全世界線で共通':' ・ '+S.worlds.filter(w=>WM.get(n.id).has(w.id)).map(w=>`<span class="wb" style="--w:${w.color}">${esc(w.name)}</span>`).join(' ')):''}</div>
+<label class="fl"><span>タイトル${hq('title')}</span><input id="f-title" value="${esc(n.title)}"></label>
+<label class="fl"><span>シーンID${hq('sid')}</span><input id="f-sid" class="mono" value="${esc(n.sid)}" spellcheck="false" autocomplete="off"></label><p class="warn" id="sid-warn" hidden style="margin:-8px 0 12px"></p>
+<div class="fl" style="margin-bottom:6px"><span>日付${hq('date')}</span></div><div class="datebox" id="dbox"></div>
+<div class="fl" style="margin-bottom:6px"><span>章${hq('chap')}</span></div><div class="datebox" id="chbox"></div>
+<div class="fl" style="margin-bottom:6px"><span>世界線${hq('world')}</span></div><div class="datebox" id="wbox"></div>
+<div class="fl" style="margin-bottom:6px"><span>柱（場所）${hq('place')}</span></div><div class="pbox" id="pbox"></div>
+<div class="fl" style="margin-bottom:6px"><span>登場キャラクター${hq('cast')}</span></div><div class="pbox" id="cbox"></div>
+<label class="fl"><span>本文 <small id="cnt"></small>${hq('text')}</span><textarea id="f-text" class="script" rows="9">${esc(n.text)}</textarea></label>
+<div id="sug" class="sug" hidden></div><div id="lint"></div>
+<div class="sub">プレビュー${hq('preview')}</div><div id="pv" class="pv script"></div>
+<div class="sub">このシーンに出てくる用語${hq('terms')}</div><div id="chips" class="chips"></div>
+<div class="sub">次へ・選択肢${hq('next')}</div><div id="elist"></div>
+<div class="row"><button class="btn" data-act="child">＋ 次のシーンを作成</button><button class="btn danger" data-act="delnode">シーンを削除</button></div>`;
+    nodeExtras(n);edgeList(n);dateBox(n);chapterBox(n);worldBox(n);placeBox(n)}
+  else if(w){const bk=back&&back.t==='n'&&node(back.id);
+    P.innerHTML=`<div class="ph">Wiki ・ ${esc(w.cat)}${bk?` <button class="btn sm ghost" data-act="back">← ${esc(bk.title||'シーン')}に戻る</button>`:''}</div>
+<label class="fl"><span>名前${hq('wname')}</span><input id="w-name" value="${esc(w.name)}"></label>
+<label class="fl"><span>別名・表記ゆれ${hq('walias')}</span><input id="w-alias" value="${esc(w.aliases.join('、'))}"></label>
+<label class="fl"><span>分類${hq('wcat')}</span><select id="w-cat">${CATS.map(c=>`<option${c===w.cat?' selected':''}>${c}</option>`).join('')}</select></label>
+<label class="fl"><span>説明${hq('wbody')}</span><textarea id="w-body" rows="6">${esc(w.body)}</textarea></label>
+<div id="sug" class="sug" hidden></div>
+<div class="sub">プレビュー${hq('preview')}</div><div id="pv" class="pv"></div>
+<div class="sub">登場シーン${hq('backs')}</div><div id="backs"></div>
+<div class="row"><button class="btn danger" data-act="delw">項目を削除</button></div>`;
+    wikiExtras(w)}
+  else P.innerHTML='';
+  $('.app').classList.toggle('nopanel',!(n||w))}
+function chapterBox(n){const B=$('#chbox');
+  if(n.chap){const ms=members(n.id);B.innerHTML=`<div class="dnow"><span class="tag">第${CHI.get(n.id)}章の開始</span> このシーンから章が始まります</div>
+<label class="fl" style="margin:0">章の名前<input id="ch-name" value="${esc(n.chap.name)}"></label>
+<label class="fl" style="margin:0"><span>章ID（書き出すファイル名）${hq('chid')}</span><input id="ch-file" class="mono" value="${esc(n.chap.file)}" spellcheck="false" autocomplete="off"></label><p class="warn" id="chf-warn" hidden></p>
+<div class="dref">この章のシーン：<b>${ms.length}</b>　${chRange(n.id)}</div>
+<div class="dq"><button class="btn sm" data-act="ch-toggle" data-id="${esc(n.id)}">${n.chap.open?'ノード画面でたたむ':'ノード画面でひらく'}</button><button class="btn sm ghost" data-act="ch-unset">章の開始を解除</button></div>`;return}
+  const m=MEM.get(n.id),c=m&&node(m);
+  B.innerHTML=`<div class="dref">所属：${c?`<button class="lnk" data-sel="n:${esc(c.id)}">${esc(chName(c))}</button>`:'どの章にも入っていません'}</div>
+<div><button class="btn sm" data-act="ch-set"${n.date?'':' disabled'}>このシーンを章の開始にする</button></div>
+${n.date?'':'<p class="warn">日付が未確定のため、章の開始にできません。</p>'}`}
+function worldBox(n){const B=$('#wbox');
+  if(!S.worlds.length){B.innerHTML='<div class="dref">世界線はまだありません。中央上の「＋ 世界線を作る」から作れます。</div>';return}
+  const p=(PRED.get(n.id)||[])[0],same=p&&p.worlds.slice().sort().join()===n.worlds.slice().sort().join();
+  B.innerHTML=`<div class="dnow">${isCommon(n)?'<b>全世界線で共通</b>':S.worlds.filter(w=>n.worlds.includes(w.id)).map(w=>`<span class="wb" style="--w:${w.color}">${esc(w.name)}</span>`).join(' ')+' のシーン'}</div>
+<div class="dq">${S.worlds.map(w=>`<button class="wt${n.worlds.includes(w.id)?' on':''}" style="--w:${w.color}" data-act="n-w" data-w="${esc(w.id)}" aria-pressed="${n.worlds.includes(w.id)}"><span class="wd" style="--w:${w.color}"></span>${esc(w.name)}</button>`).join('')}</div>
+<div class="dq">${p&&!same?`<button class="btn sm" data-act="n-w-prev">前のシーンと同じにする</button>`:''}${n.worlds.length?'<button class="btn sm ghost" data-act="n-w-clear">共通に戻す</button>':''}</div>
+`}
+function placeBox(n,adding){const pl=S.wiki.filter(w=>w.cat==='場所'),cur=placeOf(n),pp=prevPlace(n.id);
+  $('#pbox').innerHTML=`<select id="f-place" aria-label="柱（場所）"><option value="">未設定</option>${pl.map(w=>`<option value="${esc(w.id)}"${cur&&cur.id===w.id?' selected':''}>${esc(w.name)}</option>`).join('')}<option value="__new"${adding?' selected':''}>＋ 新しい場所を登録…</option></select>
+${adding?`<div class="prow"><input id="p-new" placeholder="場所の名前（例：屋上）" aria-label="新しい場所の名前"><button class="btn pri" data-act="p-reg">登録</button></div>`:''}
+${pp&&(!cur||cur.id!==placeOf(pp).id)?`<div><button class="btn sm" data-act="p-prev">前のシーンと同じ（${esc(placeOf(pp).name)}）</button></div>`:''}
+${cur?`<div class="note">○${esc(cur.name)} ・ <button class="lnk" data-act="p-open">Wikiを開く</button></div>`:''}`;
+  if(adding)setTimeout(()=>$('#p-new')?.focus(),0)}
+function castBox(n){const box=$('#cbox');if(!box)return;const c=cast(n),ppl=S.wiki.filter(w=>w.cat==='人物'&&!c.list.some(x=>x.id===w.id));
+  box.innerHTML=`<div class="chips">${c.list.map(x=>{const w=entry(x.id);return x.auto?`<button class="chip t" data-w="${esc(x.id)}" title="台詞から自動">${esc(w.name)}<small>台詞${x.lines}</small></button>`:`<span class="chip man">${esc(w.name)}<small>台詞なし</small><button class="lnk rm" data-act="c-rm" data-id="${esc(x.id)}" aria-label="${esc(w.name)}を外す">×</button></span>`}).join('')}
+${[...c.unk.keys()].map(nm=>`<button class="chip unk" data-act="c-reg" data-name="${esc(nm)}" title="台詞の話者ですがWikiに未登録です">＋ ${esc(nm)}<small>人物に登録</small></button>`).join('')}${!c.list.length&&!c.unk.size?'<span class="note">なし</span>':''}</div>
+${ppl.length?`<select id="c-add" aria-label="キャラクターを追加"><option value="">＋ 台詞のないキャラクターを追加…</option>${ppl.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select>`:''}`}
+function dateBox(n){const p=limit(n.id),start=n.date||(p&&p.date)||'';
+  $('#dbox').innerHTML=`<div class="dnow">現在：<b>${n.date?fmtD(n.date):'未設定'}</b>${BAD.has(n.id)?' <span class="bt">前のシーンより前になっています</span>':''}</div>
+<div class="dref">${p?`前のシーン：<button class="lnk" data-sel="n:${esc(p.id)}">${esc(p.title||'無題')}</button> <b>${fmtD(p.date)}</b>`:(PRED.get(n.id)||[]).length?'前のシーンには日付がまだありません':'これより前のシーンはありません'}</div>
+${p?`<div class="dq"><button class="btn sm" data-act="d-q" data-k="0">前と同じ日</button><button class="btn sm" data-act="d-q" data-k="1">翌日</button><button class="btn sm" data-act="d-q" data-k="7">1週間後</button></div>`:''}
+<div class="drow"><input type="date" id="d-in" aria-label="日付" value="${esc(start)}"${p?` min="${esc(p.date)}"`:''}><button class="btn pri" data-act="d-ok" id="d-ok">確定</button></div>
+<p class="warn" id="d-warn" hidden></p><p class="caution" id="d-next" hidden></p>
+${n.chap?'':n.date?'<div><button class="btn sm ghost" data-act="d-clear">日付を消す</button></div>':''}`;
+  dateCheck(n)}
+function dateCheck(n){const inp=$('#d-in');if(!inp)return false;const v=inp.value,p=limit(n.id),w=$('#d-warn'),nx=$('#d-next'),ok=$('#d-ok');
+  const early=!!(v&&p&&v<p.date);
+  w.hidden=!early;w.textContent=early?`前のシーン「${p.title||'無題'}」（${fmtD(p.date)}）より前の日付は設定できません`:'';
+  inp.classList.toggle('bad',early);
+  const later=v?nextDated(n.id).filter(c=>c.date<v):[];
+  nx.hidden=!later.length;nx.textContent=later.length?`注意：次のシーン「${later[0].title||'無題'}」（${fmtD(later[0].date)}）より後の日付です。そちらの日付も見直してください。`:'';
+  const can=!!v&&!early&&v!==n.date;ok.disabled=!can;return can}
+function renderHelp(){const H=$('#help');if(H.hidden)return;const chars=S.nodes.reduce((a,n)=>a+plain(n.text).replace(/\s/g,'').length,0);
+    H.innerHTML=`<div class="hhead"><h2>シーンを並べて、言葉をつなぐ</h2><button class="btn sm" data-act="help-close" aria-label="使い方を閉じる">× 閉じる</button></div>
+<div class="stats"><div><b>${S.nodes.length}</b><span>シーン</span></div><div><b>${S.wiki.length}</b><span>Wiki項目</span></div><div><b>${chars.toLocaleString()}</b><span>本文の字数</span></div></div>
+<ul><li>机の背景をダブルクリックでシーンを追加。カードはドラッグで移動。</li><li>カード右の朱い○をドラッグして別のカードで離すと「次へ」。何もない所で離すと新しいシーンができます。</li><li>選択肢は「次へ・選択肢」欄で名前をつけます。</li><li>上の「世界線」でパラレルワールドを作れます。各シーンの「世界線」で、そのシーンが属する世界線を選びます（選ばなければ共通）。世界線を1つ選ぶと、その世界線と共通のシーン以外がノード画面・工程表・一覧で薄く表示されます。</li><li>シーンを選んで「章の開始にする」と、そこから先につながるシーンが次の章の開始まで1つの章（フォルダ）にまとまります。章の開始シーンは日付が必須です。章は「たたむ」で1枚のカードにでき、章の名前のところをドラッグすると章ごと動かせます。</li><li>シーンを選ぶと日付を設定できます。「前と同じ日」「翌日」などで前のシーンの日付から選べ、前のシーンより前の日付は確定できません。左の「時系列」は日付順に並びます。</li><li>上の「工程表」に切り替えると、キャラクターを行・日付を横軸にした表になり、シーンが柱ごとの色で並びます。枠だけの帯は台詞なしの登場。帯をクリックするとそのシーンを編集できます。</li><li>柱（場所）はWikiの「場所」から選ぶか、その場で新しく登録します。本文に <code>名前「台詞」</code> や <code>名前（心の声）</code> と書くと、話者が登場キャラクターに自動で入ります。台詞のないキャラクターは手動で追加できます。</li><li>本文に <code>[[用語]]</code> と書くとWikiを呼び出せます。<code>[[用語|表示名]]</code> も可。登録済みの名前や別名は括弧なしでも自動で色がつきます。</li><li>朱色の語はまだ未登録。クリックするとWiki項目ができます。</li><li>「その他」から、章ごとの .nani ファイルをNaninovel用に書き出せます（本文とラベルだけで、分岐や演出の命令は含みません）。控え（バックアップ）の保存先もここで選べます。</li><li><b>Ctrl+S</b> で .json ファイルに保存（一度保存すると以後は自動保存）、<b>Ctrl+O</b> で開く、<b>Ctrl+Z</b> で元に戻す。</li></ul>
+${S.title==='雨の駅と青い傘'?'<p class="note">いま入っているのはサンプルの物語です。「新規」で空のプロジェクトから始められます。</p>':''}`}
+function toggleHelp(show){const H=$('#help');H.hidden=!(show??H.hidden);$('#b-help').classList.toggle('on',!H.hidden);$('#b-help').setAttribute('aria-expanded',!H.hidden);renderHelp()}
+function vlines(t){return plain(t).split('\n').reduce((a,l)=>{let w=0;for(const ch of l)w+=/[\x20-\x7e\uff61-\uff9f]/.test(ch)?.5:1;return a+Math.max(1,Math.ceil(w/30))},0)}
+function pvLines(t){const pv=$('#pv');if(!t)return 0;if(!pv||!pv.clientHeight)return vlines(t);const cs=getComputedStyle(pv);return Math.max(1,Math.round((pv.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom))/parseFloat(cs.lineHeight)))}
+function grow(ta){if(!ta)return;ta.style.height='auto';ta.style.height=(ta.scrollHeight+2)+'px'}
+function lintBox(n){const L=$('#lint');if(!L)return;const r=lint(n);
+  L.innerHTML=r.length?`<div class="lint"><b>書き方チェック</b>${hq('lint')}<ul>${r.map(x=>`<li class="${x.lv}">${x.l}行目：${esc(x.m)}</li>`).join('')}</ul></div>`:''}
+function nodeExtras(n){lintBox(n);$('#pv').innerHTML=rich(n.text)||'<span class="note">本文を書くとここに表示されます</span>';
+  $('#cnt').textContent=plain(n.text).replace(/\s/g,'').length+'字 ・ '+pvLines(n.text)+'行';grow($('#f-text'));castBox(n);
+  const m=mentions(n.text);
+  $('#chips').innerHTML=[...m.ids].map(([id,c])=>{const w=entry(id);return w?`<button class="chip t" data-w="${esc(id)}">${esc(w.name)} ×${c}</button>`:''}).join('')+[...m.miss].map(nm=>`<button class="chip t miss" data-new="${esc(nm)}">＋ ${esc(nm)}</button>`).join('')||'<span class="note">まだありません</span>'}
+function edgeList(n){$('#elist').innerHTML=n.next.map((e,i)=>`<div class="erow" data-i="${i}"><input class="e-label" placeholder="選択肢の文言（任意）" value="${esc(e.label)}" aria-label="選択肢"><select class="e-to" aria-label="行き先">${opts(e.to,n.id)}</select><button class="x" data-act="unlink" title="つながりを外す" aria-label="つながりを外す">×</button></div>`).join('')+
+  `<div class="erow one"><select id="e-new" aria-label="既存のシーンへつなぐ"><option value="">＋ 既存のシーンへつなぐ…</option>${opts('',n.id)}</select></div>`}
+function wikiExtras(w){$('#pv').innerHTML=rich(w.body)||'<span class="note">説明を書くとここに表示されます</span>';
+  const terms=[w.name,...w.aliases].filter(Boolean);let first=true;
+  $('#backs').innerHTML=ORD.map(n=>{const c=inv(n,w.id);if(!c)return '';
+    const line=n.text.split('\n').find(l=>terms.some(t=>l.includes(t)))||(n.place===w.id?'（柱）':'（台詞なしで登場）');const f=first;first=false;
+    return `<button class="back" data-sel="n:${esc(n.id)}"><b>${NUM.get(n.id)}. ${esc(n.title||'無題')}</b>${f?'<span class="first">初登場</span>':''} <small>×${c}</small><span class="snip">${esc(plain(line).slice(0,70))}</span></button>`}).join('')||'<p class="note">まだどのシーンにも出てきません</p>'}
+
+/* ---------- 操作 ---------- */
+function select(t,id,o={}){if(t==='w'&&sel&&sel.t==='n')back=sel;else if(t!=='w')back=null;
+  sel=t?{t,id}:null;if(t==='w')tab='wiki';if(t==='n'&&o.tab)tab='time';
+  $$('.node.sel').forEach(e=>e.classList.remove('sel'));
+  if(t==='n'){const hn=node(id);if(hn&&isHidden(hn)){node(MEM.get(id)).chap.open=true;touch();renderNodes()}const el=$(`.node[data-id="${CSS.escape(id)}"]`);el&&el.classList.add('sel');if(o.center)center(id)}
+  renderSide();renderPanel();renderGantt();if(o.close)$('#side').classList.remove('open')}
+function center(id){if(view!=='node')return;const n=node(id),r=$('#stage').getBoundingClientRect();if(!n)return;V.x=r.width/2-(n.x+NW/2)*V.k;V.y=r.height/2-(n.y+50)*V.k;applyView()}
+function fit(){const r=$('#stage').getBoundingClientRect();if(!S.nodes.length||!r.width){V={x:40,y:40,k:1};applyView();return}
+  const vs=S.nodes.filter(n=>!isHidden(n)).map(geo),xs=vs.map(n=>n.x),ys=vs.map(n=>n.y),x0=Math.min(...xs)-50,y0=Math.min(...ys)-86,x1=Math.max(...xs)+NW+50,y1=Math.max(...ys)+190;
+  const k=Math.min(1.1,Math.max(.3,Math.min(r.width/(x1-x0),(r.height-50)/(y1-y0))));V={k,x:(r.width-(x1-x0)*k)/2-x0*k,y:(r.height-50-(y1-y0)*k)/2-y0*k};applyView()}
+function zoomAt(cx,cy,f){const r=$('#stage').getBoundingClientRect(),k=Math.min(2,Math.max(.3,V.k*f)),px=cx-r.left,py=cy-r.top;V.x=px-(px-V.x)*k/V.k;V.y=py-(py-V.y)*k/V.k;V.k=k;applyView()}
+function toWorld(ev){const r=$('#stage').getBoundingClientRect();return {x:(ev.clientX-r.left-V.x)/V.k,y:(ev.clientY-r.top-V.y)/V.k}}
+function addNode(x,y,from){snap();const n={id:uid('n'),sid:newSid(),title:'新しいシーン',text:'',date:from&&node(from)?node(from).date:'',place:from&&node(from)?node(from).place:'',worlds:from&&node(from)?[...node(from).worlds]:[],chars:[],x:Math.round(x),y:Math.round(y),next:[]};S.nodes.push(n);
+  if(from&&node(from))node(from).next.push({to:n.id,label:''});
+  touch();sel={t:'n',id:n.id};back=null;tab='time';renderAll();setTimeout(()=>{const t=$('#f-title');t&&(t.focus(),t.select())},0)}
+function link(a,b){const n=node(a);if(!n||!node(b)||a===b||n.next.some(e=>e.to===b))return;snap();n.next.push({to:b,label:''});touch();renderAll()}
+function delNode(id){const n=node(id);if(!n)return;snap();S.nodes=S.nodes.filter(x=>x.id!==id);S.nodes.forEach(x=>x.next=x.next.filter(e=>e.to!==id));
+  sel=null;touch();renderAll();toast(`「${n.title||'無題'}」を削除しました`,true)}
+function newEntry(name){return {id:uid('w'),name:name||'新しい項目',aliases:[],cat:'用語',body:''}}
+function addEntry(name){snap();const w=newEntry(name);S.wiki.push(w);touch();buildMatcher();select('w',w.id);renderNodes();setTimeout(()=>{const f=name?$('#w-body'):$('#w-name');f&&(f.focus(),name||f.select())},0)}
+function openTerm(el){if(el.dataset.w&&entry(el.dataset.w))select('w',el.dataset.w,{close:true});else if(el.dataset.new!=null){const w=byName(el.dataset.new);w?select('w',w.id):addEntry(el.dataset.new)}}
+function arrange(){if(!S.nodes.length)return;snap();reorder();
+  const groups=CH.map(c=>({root:[c.id],ms:new Set(members(c.id).map(m=>m.id))}));
+  const loose=S.nodes.filter(n=>!MEM.has(n.id));
+  if(loose.length){const ls=new Set(loose.map(n=>n.id)),inc=new Set(loose.flatMap(n=>n.next.map(e=>e.to)));groups.push({root:loose.filter(n=>!inc.has(n.id)).map(n=>n.id),ms:ls})}
+  let ox=0;
+  for(const g of groups){const depth=new Map(),qu=[];for(const r of g.root){depth.set(r,0);qu.push(r)}
+    while(qu.length){const id=qu.shift();for(const e of node(id).next)if(g.ms.has(e.to)&&!depth.has(e.to)){depth.set(e.to,depth.get(id)+1);qu.push(e.to)}}
+    for(const id of g.ms)if(!depth.has(id))depth.set(id,0);
+    const list=ORD.filter(n=>g.ms.has(n.id)),cnt={},seen={};for(const n of list){const d=depth.get(n.id);cnt[d]=(cnt[d]||0)+1}
+    for(const n of list){const d=depth.get(n.id);seen[d]=seen[d]||0;n.x=ox+d*300;n.y=Math.round((seen[d]-(cnt[d]-1)/2)*200);seen[d]++}
+    ox+=(Math.max(0,...list.map(n=>depth.get(n.id)))+1)*300+140}
+  touch();renderAll();fit()}
+function scriptText(){const o=[`『${S.title}』`,''];
+  let cd=null;for(const n of ORD){if(n.date!==cd){cd=n.date;o.push(`【${n.date?fmtD(n.date):'日付未設定'}】`,'')}if(n.chap)o.push(`◆ ${chName(n)}`,'');o.push(`■ ${NUM.get(n.id)}. ${n.title||'無題'}［${n.sid}］${isCommon(n)?'':'　〔'+S.worlds.filter(w=>WM.get(n.id).has(w.id)).map(w=>w.name).join('・')+'〕'}`);if(placeOf(n))o.push('○'+placeOf(n).name);{const c=cast(n).list;if(c.length)o.push('登場：'+c.map(x=>entry(x.id).name).join('、'))}o.push(plain(n.text));
+    for(const e of n.next){const t=node(e.to);if(t)o.push(`　→ ${e.label?'［'+e.label+'］ ':''}${NUM.get(t.id)}. ${t.title||'無題'}`)}o.push('')}
+  if(S.wiki.length){o.push('――― 用語集 ―――');for(const w of S.wiki)o.push(`・${w.name}（${w.cat}）${w.aliases.length?' 別名：'+w.aliases.join('、'):''}`,'　'+plain(w.body).replace(/\n/g,'\n　'))}
+  return o.join('\n')}
+function toast(msg,canUndo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(canUndo?'<button data-act="undo">元に戻す</button>':'');t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,4500)}
+async function copy(text,label){try{await navigator.clipboard.writeText(text);toast(label+'をコピーしました')}catch(e){const o=$('#io-out');o.hidden=false;o.value=text;o.focus();o.select();toast('自動コピーできませんでした。下の欄から手動でコピーしてください')}}
+const fname=ext=>(S.title||'adv').replace(/[\\/:*?"<>|]/g,'_')+ext;
+function suggest(ta){sugTa=ta;const box=$('#sug');if(!box)return;const m=ta.value.slice(0,ta.selectionStart).match(/\[\[([^\[\]\n|]*)$/);
+  if(!m){box.hidden=true;return}const k=m[1].toLowerCase();
+  const list=S.wiki.filter(w=>!k||w.name.toLowerCase().includes(k)||w.aliases.some(a=>a.toLowerCase().includes(k))).slice(0,7);
+  box.innerHTML=list.map((w,i)=>`<button type="button" class="${i?'':'on'}" data-pick="${esc(w.name)}"><b>${esc(w.name)}</b><small>${esc(w.cat)}${w.aliases.length?' ・ '+esc(w.aliases.join('、')):''}</small></button>`).join('')+
+    (m[1].trim()&&!byName(m[1])?`<button type="button" class="${list.length?'':'on'}" data-pick="${esc(m[1].trim())}" data-create="1"><b>「${esc(m[1].trim())}」</b><small>をWikiに新規登録して挿入</small></button>`:'');
+  box.hidden=!box.innerHTML}
+function pick(name,create){const ta=sugTa;if(!ta)return;const pos=ta.selectionStart;
+  const pre=ta.value.slice(0,pos).replace(/\[\[([^\[\]\n|]*)$/,()=>'[['+name+']]');ta.value=pre+ta.value.slice(pos).replace(/^\]\]/,'');ta.selectionStart=ta.selectionEnd=pre.length;
+  if(create&&!byName(name)){S.wiki.push(newEntry(name));buildMatcher();toast(`Wikiに「${name}」を追加しました`)}
+  $('#sug').hidden=true;ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}))}
+
+/* ---------- イベント ---------- */
+const stage=$('#stage');stage.addEventListener('scroll',()=>{stage.scrollLeft=0;stage.scrollTop=0});
+stage.addEventListener('pointerdown',ev=>{if(ev.button>0||ev.target.closest('.tools'))return;
+  const tg=ev.target.closest('.ctog');if(tg){ev.preventDefault();toggleCh(tg.dataset.id);return}
+  const hit=ev.target.closest('.hit');if(hit){select('n',hit.dataset.from);return}
+  const gl=ev.target.closest('.gl');if(gl){const p0=toWorld(ev);drag={m:'gmove',p0,ms:members(gl.dataset.ch).map(m=>({m,x:m.x,y:m.y})),sx:ev.clientX,sy:ev.clientY};stage.setPointerCapture(ev.pointerId);ev.preventDefault();return}
+  const out=ev.target.closest('.out'),nd=ev.target.closest('.node'),p=toWorld(ev);
+  if(out)drag={m:'link',from:nd.dataset.id};
+  else if(nd&&nd.classList.contains('folder')){const n=node(nd.dataset.id);drag={m:'gmove',p0:p,ms:members(n.id).map(m=>({m,x:m.x,y:m.y})),sx:ev.clientX,sy:ev.clientY};if(!(sel&&sel.id===n.id))select('n',n.id)}
+  else if(nd){const n=node(nd.dataset.id);drag={m:'move',n,el:nd,ox:p.x-n.x,oy:p.y-n.y,sx:ev.clientX,sy:ev.clientY,term:ev.target.closest('.t')};if(!(sel&&sel.id===n.id))select('n',n.id)}
+  else drag={m:'pan',sx:ev.clientX,sy:ev.clientY,vx:V.x,vy:V.y};
+  stage.setPointerCapture(ev.pointerId);ev.preventDefault()});
+stage.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev);
+  if(drag.m==='move'){if(!drag.moved){if(Math.hypot(ev.clientX-drag.sx,ev.clientY-drag.sy)<4)return;snap();drag.moved=true}
+    drag.n.x=Math.round(p.x-drag.ox);drag.n.y=Math.round(p.y-drag.oy);drag.el.style.left=drag.n.x+'px';drag.el.style.top=drag.n.y+'px';renderEdges()}
+  else if(drag.m==='gmove'){if(!drag.moved){if(Math.hypot(ev.clientX-drag.sx,ev.clientY-drag.sy)<4)return;snap();drag.moved=true}
+    const dx=p.x-drag.p0.x,dy=p.y-drag.p0.y;for(const o of drag.ms){o.m.x=Math.round(o.x+dx);o.m.y=Math.round(o.y+dy)}renderNodes()}
+  else if(drag.m==='link'){const n=node(drag.from);renderEdges([n.x+NW+6,n.y+PY,p.x+8,p.y])}
+  else{if(Math.hypot(ev.clientX-drag.sx,ev.clientY-drag.sy)>4)drag.moved=true;V.x=drag.vx+ev.clientX-drag.sx;V.y=drag.vy+ev.clientY-drag.sy;applyView()}});
+function endDrag(ev){if(!drag)return;const d=drag;drag=null;
+  if(d.m==='gmove'){if(d.moved){touch();reorder();renderNodes();renderSide()}}
+  else if(d.m==='move'){if(d.moved){touch();reorder();renderNodes();renderSide();if(sel&&sel.t==='n')$('.ph')&&renderPanelHead()}else if(d.term)openTerm(d.term)}
+  else if(d.m==='link'){const el=document.elementFromPoint(ev.clientX,ev.clientY),t=el&&el.closest('.node');
+    if(t&&t.dataset.id!==d.from)link(d.from,t.dataset.id);else if(!t&&el&&el.closest('#stage')&&!el.closest('.tools')){const p=toWorld(ev);addNode(p.x,p.y-PY,d.from)}else renderEdges()}
+  else if(!d.moved&&ev.type==='pointerup'&&sel){select(null)}}
+function renderPanelHead(){const ph=$('.ph'),n=node(sel.id);if(ph&&n&&sel.t==='n')ph.firstChild.textContent=`シーン ${NUM.get(n.id)} / ${S.nodes.length}`}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+stage.addEventListener('dblclick',ev=>{const f=ev.target.closest('.node.folder');if(f){toggleCh(f.dataset.id,true);return}if(ev.target.closest('.node,.tools,.gl'))return;const p=toWorld(ev);addNode(p.x-NW/2,p.y-PY)});
+stage.addEventListener('wheel',ev=>{ev.preventDefault();if(ev.ctrlKey||ev.metaKey)zoomAt(ev.clientX,ev.clientY,Math.exp(-ev.deltaY*.01));else{V.x-=ev.deltaX;V.y-=ev.deltaY;applyView()}},{passive:false});
+
+document.addEventListener('click',ev=>{const T=ev.target;
+  const hb=T.closest('[data-hq]');if(hb){ev.preventDefault();showHq(hb);return}if(!T.closest('#hpop'))hideHq();
+  if(T.closest('#stage .world'))return;
+  const t=T.closest('.t');if(t){openTerm(t);return}
+  const a=T.closest('[data-act]');if(a){act(a.dataset.act,a);return}
+  const s=T.closest('[data-sel]');if(s){const v=s.dataset.sel,i=v.indexOf(':');select(v.slice(0,i),v.slice(i+1),{center:true,close:true,tab:!s.closest('.panel')});return}
+  const wb=T.closest('[data-world]');if(wb){setWorld(wb.dataset.world);return}
+  const vw=T.closest('[data-view]');if(vw){setView(vw.dataset.view);return}
+  const gz=T.closest('[data-gz]');if(gz){GW=Math.max(32,Math.min(180,Math.round(GW*(gz.dataset.gz==='in'?1.25:.8))));renderGantt();return}
+  const tb=T.closest('[data-tab]');if(tb){tab=tb.dataset.tab;renderSide();return}
+  const z=T.closest('[data-z]');if(z){const r=stage.getBoundingClientRect();z.dataset.z==='fit'?fit():zoomAt(r.left+r.width/2,r.top+r.height/2,z.dataset.z==='in'?1.2:1/1.2);return}
+  const io=T.closest('[data-io]');if(io){ioAct(io.dataset.io);return}
+  if(T.id==='dlg')$('#dlg').hidden=true;if(T.id==='wdlg')$('#wdlg').hidden=true;if(T.id==='ndlg')$('#ndlg').hidden=true;if(T.id==='fdlg'){$('#fdlg').hidden=true;wdPending=null}});
+function act(k,el){const n=sel&&sel.t==='n'&&node(sel.id);
+  if(k==='save')save();else if(k==='undo')undo();else if(k==='io'){$('#io-out').hidden=true;renderIO();$('#dlg').hidden=false}else if(k==='open')openFile();else if(k==='help')toggleHelp();else if(k==='help-close')toggleHelp(false);else if(k==='new')newProject()
+  else if(k==='side')$('#side').classList.toggle('open');
+  else if(k==='addnode'||k==='addhere'){const r=stage.getBoundingClientRect();addNode((r.width/2-V.x)/V.k-NW/2,(r.height/2-V.y)/V.k-40);$('#side').classList.remove('open')}
+  else if(k==='addw'){addEntry('');$('#side').classList.remove('open')}
+  else if(k==='arrange')arrange();
+  else if(k==='p-prev'&&n){const pp=prevPlace(n.id);if(pp){snap();n.place=pp.place;touch();renderAll()}}
+  else if(k==='p-open'&&n&&placeOf(n))select('w',n.place);
+  else if(k==='p-reg'&&n){const v=($('#p-new').value||'').trim();if(!v){$('#p-new').focus();return}snap();let w=byName(v);if(!w){w=newEntry(v);w.cat='場所';S.wiki.push(w)}n.place=w.id;touch();renderAll();toast(`柱を「${w.name}」にしました`)}
+  else if(k==='c-reg'&&n){const nm=el.dataset.name;if(byName(nm))return;snap();const w=newEntry(nm);w.cat='人物';S.wiki.push(w);touch();renderAll();toast(`「${nm}」を人物としてWikiに登録しました`)}
+  else if(k==='c-rm'&&n){snap();n.chars=n.chars.filter(x=>x!==el.dataset.id);touch();renderAll()}
+  else if(k==='d-q'&&n){const p=limit(n.id);if(p){$('#d-in').value=addDays(p.date,+el.dataset.k);dateCheck(n)}}
+  else if(k==='d-ok'&&n){if(!dateCheck(n))return;snap();n.date=$('#d-in').value;touch();renderAll();toast('日付を '+fmtD(n.date)+' にしました')}
+  else if(k==='d-clear'&&n){if(n.chap){toast('章の開始シーンは日付を消せません');return}snap();n.date='';touch();renderAll()}
+  else if(k==='ch-toggle')toggleCh(el.dataset.id);
+  else if(k==='w-edit'){renderWdlg();$('#wdlg').hidden=false}
+  else if(k==='w-close')$('#wdlg').hidden=true;
+  else if(k==='w-add'){if(S.worlds.length>=9)return;snap();const used=new Set(S.worlds.map(w=>w.color));S.worlds.push({id:uid('r'),name:'世界線'+(S.worlds.length+1),color:WPAL.find(c=>!used.has(c))||WPAL[0]});touch();renderAll();renderWdlg();setTimeout(()=>{const ins=$$('#wlist input');ins.length&&(ins[ins.length-1].focus(),ins[ins.length-1].select())},0)}
+  else if(k==='w-del'){const w=S.worlds[+el.dataset.i];if(!w)return;snap();S.worlds.splice(+el.dataset.i,1);S.nodes.forEach(x=>x.worlds=x.worlds.filter(id=>id!==w.id));touch();renderAll();renderWdlg();toast(`世界線「${w.name}」を削除しました`,true)}
+  else if(k==='n-w'&&n){snap();const id=el.dataset.w;n.worlds=n.worlds.includes(id)?n.worlds.filter(x=>x!==id):[...n.worlds,id];if(n.worlds.length===S.worlds.length)n.worlds=[];touch();renderAll()}
+  else if(k==='n-w-prev'&&n){const p=(PRED.get(n.id)||[])[0];if(!p)return;snap();n.worlds=[...p.worlds];touch();renderAll()}
+  else if(k==='n-w-clear'&&n){snap();n.worlds=[];touch();renderAll()}
+  else if(k==='ch-set'&&n){if(!n.date){toast('章の開始にするには日付が必要です');return}snap();n.chap={name:n.title||'新しい章',open:true,file:newChFile()};touch();renderAll();toast(`「${n.chap.name}」を第${CHI.get(n.id)}章にしました`)}
+  else if(k==='ch-unset'&&n){snap();n.chap=null;touch();renderAll();toast('章の開始を解除しました',true)}
+  else if(k==='child'&&n)addNode(n.x+300,n.y+n.next.length*170,n.id);
+  else if(k==='delnode'&&n)delNode(n.id);
+  else if(k==='unlink'&&n){snap();n.next.splice(+el.closest('.erow').dataset.i,1);touch();renderAll()}
+  else if(k==='delw'){const w=entry(sel.id);if(!w)return;snap();S.wiki=S.wiki.filter(x=>x.id!==w.id);sel=back&&node(back.id)?back:null;back=null;touch();renderAll();toast(`「${w.name}」を削除しました`,true)}
+  else if(k==='back'&&back){const b=back;back=null;select('n',b.id,{center:true})}
+}
+function ioAct(k){if(k==='wd-pick'){pickWork().then(ok=>{if(ok)renderFd(2)});return}
+  if(k==='wd-skip'||k==='wd-go'){$('#fdlg').hidden=true;const f=wdPending;wdPending=null;f&&f();return}
+  if(k==='wd-change'){pickWork().then(ok=>ok&&toast('作業フォルダを '+workDir.name+' にしました'));return}
+if(k==='bak-pick'){pickBak();return}if(k==='bak-now'){writeBackup(true).then(n=>toast(n?'控えを残しました：'+n:'控えを残せませんでした'));return}
+  if(k==='nani'){$('#dlg').hidden=true;renderNdlg();$('#ndlg').hidden=false;return}if(k==='nani-close'){$('#ndlg').hidden=true;return}if(k==='nani-dir'){pickOut();return}if(k==='nani-run'){runNani();return}
+  if(k==='close')$('#dlg').hidden=true;else if(k==='script-copy')copy(scriptText(),'台本テキスト');else if(k==='json-copy')copy(JSON.stringify(S,null,2),'JSON');
+  else if(k==='save-as'){$('#dlg').hidden=true;save(true)}else if(k==='txt-dl')downloadText(fname('.txt'),scriptText(),'text/plain')}
+$('#f-import').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{loadProject(JSON.parse(await f.text()))}catch(e){toast('このファイルは読み込めませんでした（このアプリで保存した.jsonを選んでください）')}});
+$('#p-title').addEventListener('focus',snap);$('#p-title').addEventListener('input',ev=>{S.title=ev.target.value;touch()});
+$('#ndlg').addEventListener('focusin',ev=>{if(ev.target.matches('input'))snap()});
+$('#ndlg').addEventListener('input',ev=>{const el=ev.target,v=el.value.trim(),NN=S.naninovel;
+  if(el.dataset.chf){const c=node(el.dataset.chf);if(c&&c.chap)c.chap.file=v}else if(el.dataset.nc){if(v)NN.chars[el.dataset.nc]=v;else delete NN.chars[el.dataset.nc]}
+  else if(el.dataset.np){if(v)NN.places[el.dataset.np]=v;else delete NN.places[el.dataset.np]}else if(el.id==='nn-loose')NN.loose=v;else if(el.id==='nn-keep')NN.keep=el.checked;else return;
+  touch();renderNcheck();if(sel&&sel.t==='n'&&el.dataset.chf)renderPanel()});
+$('#wdlg').addEventListener('focusin',ev=>{if(ev.target.matches('input'))snap()});
+$('#wdlg').addEventListener('input',ev=>{if(ev.target.dataset.wm!=null){const w=S.worlds[+ev.target.dataset.wm];if(w){w.memo=ev.target.value;touch();renderWorlds()}return}const i=ev.target.dataset.wi;if(i==null)return;const w=S.worlds[+i];if(!w)return;w.name=ev.target.value;touch();renderWorlds();renderNodes();renderSide();if(sel&&sel.t==='n')renderPanel()});
+$('#q').addEventListener('input',ev=>{q=ev.target.value.trim();renderNodes();renderSide()});
+
+const P=$('#panel');
+P.addEventListener('scroll',hideHq);
+P.addEventListener('focusin',ev=>{if(ev.target.matches('input,textarea,select'))snap()});
+P.addEventListener('focusout',ev=>{if(ev.target.matches('#f-sid,#ch-file')&&ev.target.classList.contains('bad')){const n=sel&&node(sel.id);if(n){ev.target.value=ev.target.id==='f-sid'?n.sid:n.chap.file;ev.target.classList.remove('bad');const w=$(ev.target.id==='f-sid'?'#sid-warn':'#chf-warn');w&&(w.hidden=true)}}if(ev.target.matches('textarea'))setTimeout(()=>{const b=$('#sug');b&&(b.hidden=true)},150)});
+P.addEventListener('input',ev=>{const el=ev.target,n=sel&&sel.t==='n'&&node(sel.id),w=sel&&sel.t==='w'&&entry(sel.id);
+  if(n){if(el.id==='f-sid'){const v=el.value.trim(),dup=S.nodes.some(x=>x!==n&&x.sid===v),ok=IDRX.test(v)&&!dup,wn=$('#sid-warn');
+      el.classList.toggle('bad',!ok);wn.hidden=ok;wn.textContent=ok?'':dup?'ほかのシーンと同じIDです':'英字で始まる半角英数字と _ で、48字までにしてください';if(ok&&v!==n.sid){n.sid=v;touch()}return}
+    if(el.id==='ch-file'&&n.chap){const v=el.value.trim(),dup=S.nodes.some(x=>x!==n&&x.chap&&x.chap.file.toLowerCase()===v.toLowerCase())||v.toLowerCase()===S.naninovel.loose.toLowerCase(),ok=IDRX.test(v)&&!dup,wn=$('#chf-warn');
+      el.classList.toggle('bad',!ok);wn.hidden=ok;wn.textContent=ok?'':dup?'ほかの章と同じIDです':'英字で始まる半角英数字と _ で、48字までにしてください';if(ok&&v!==n.chap.file){n.chap.file=v;touch()}return}
+    if(el.id==='d-in'){dateCheck(n);return}if(el.id==='ch-name'&&n.chap){n.chap.name=el.value;touch();renderCard(n);renderEdges();lazy();return}if(el.id==='f-title')n.title=el.value;else if(el.id==='f-text'){n.text=el.value;nodeExtras(n);suggest(el)}else if(el.classList.contains('e-label')){n.next[+el.closest('.erow').dataset.i].label=el.value;touch();renderEdges();return}else return;
+    touch();renderCard(n);lazy()}
+  else if(w){if(el.id==='w-name')w.name=el.value;else if(el.id==='w-alias')w.aliases=el.value.split(/[、,，]/).map(s=>s.trim()).filter(Boolean);else if(el.id==='w-cat')w.cat=el.value;else if(el.id==='w-body'){w.body=el.value;suggest(el)}else return;
+    touch();buildMatcher();$('#pv').innerHTML=rich(w.body)||'';lazy(true)}});
+P.addEventListener('change',ev=>{const el=ev.target,n=sel&&sel.t==='n'&&node(sel.id);if(!n)return;
+  if(el.classList.contains('e-to')){n.next[+el.closest('.erow').dataset.i].to=el.value;touch();renderAll()}
+  else if(el.id==='e-new'&&el.value)link(n.id,el.value);
+  else if(el.id==='f-place'){if(el.value==='__new'){placeBox(n,true);return}snap();n.place=el.value;touch();renderAll()}
+  else if(el.id==='c-add'&&el.value){snap();n.chars.push(el.value);touch();renderAll()}});
+P.addEventListener('mousedown',ev=>{const b=ev.target.closest('[data-pick]');if(b){ev.preventDefault();pick(b.dataset.pick,!!b.dataset.create)}});
+P.addEventListener('keydown',ev=>{if(ev.target.id==='d-in'&&ev.key==='Enter'){ev.preventDefault();act('d-ok');return}if(ev.target.id==='p-new'&&ev.key==='Enter'&&!ev.isComposing&&ev.keyCode!==229){ev.preventDefault();act('p-reg');return}const box=$('#sug');if(!box||box.hidden||ev.isComposing||ev.keyCode===229)return;
+  const bs=[...box.querySelectorAll('button')];let i=Math.max(0,bs.findIndex(b=>b.classList.contains('on')));
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();i=(i+(ev.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,j)=>b.classList.toggle('on',j===i))}
+  else if(ev.key==='Enter'||ev.key==='Tab'){ev.preventDefault();bs[i]&&pick(bs[i].dataset.pick,!!bs[i].dataset.create)}
+  else if(ev.key==='Escape')box.hidden=true});
+P.addEventListener('keyup',ev=>{if(ev.target.matches('#f-text,#w-body')&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))suggest(ev.target)});
+
+document.addEventListener('keydown',ev=>{const mod=ev.ctrlKey||ev.metaKey,k=ev.key.toLowerCase();
+  if(mod&&k==='s'){ev.preventDefault();save(ev.shiftKey);return}
+  if(mod&&k==='o'){ev.preventDefault();openFile();return}
+  if(ev.key==='Escape'){hideHq();$('#fdlg').hidden=true;wdPending=null;$('#dlg').hidden=true;$('#wdlg').hidden=true;$('#ndlg').hidden=true;toggleHelp(false);$('#side').classList.remove('open')}
+  if(ev.target.closest&&ev.target.closest('input,textarea,select'))return;
+  if(mod&&k==='z'){ev.preventDefault();ev.shiftKey?redo():undo()}else if(mod&&k==='y'){ev.preventDefault();redo()}
+  else if((ev.key==='Delete'||ev.key==='Backspace')&&sel&&sel.t==='n'){ev.preventDefault();delNode(sel.id)}});
+const pop=$('#pop');
+document.addEventListener('mouseover',ev=>{const t=ev.target.closest&&ev.target.closest('.t[data-w]'),w=t&&entry(t.dataset.w);if(!w){pop.hidden=true;return}
+  pop.innerHTML=`<b>${esc(w.name)}</b><small>${esc(w.cat)}${w.aliases.length?' ・ '+esc(w.aliases.join('、')):''}</small><p>${esc(plain(w.body).slice(0,140))||'（説明なし）'}</p>`;pop.hidden=false;
+  const r=t.getBoundingClientRect(),h=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(r.left,innerWidth-310))+'px';pop.style.top=(r.bottom+h+12>innerHeight?r.top-h-6:r.bottom+6)+'px'});
+
+renderAll();requestAnimationFrame(fit);
+idb('readonly',st=>st.get('file')).then(h=>{if(h&&!fh){fh=h;renderStatus()}}).catch(()=>{});
+idb('readonly',st=>st.get('bakdir')).then(h=>{if(h)bakDir=h}).catch(()=>{});
+idb('readonly',st=>st.get('outdir')).then(h=>{if(h)outDir=h}).catch(()=>{});
+idb('readonly',st=>st.get('workdir')).then(h=>{if(h)workDir=h}).catch(()=>{});
+addEventListener('beforeunload',e=>{stash();if(dirty){e.preventDefault();e.returnValue=''}});
+}
+</script></body></html>
